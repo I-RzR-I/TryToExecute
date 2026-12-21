@@ -65,6 +65,21 @@ namespace TryToExecute.Models
 
         /// -------------------------------------------------------------------------------------------------
         /// <summary>
+        ///     Gets a value indicating whether the operation ended with an
+        ///     <see cref="OperationCanceledException"/> (including <c>TaskCanceledException</c>).
+        /// </summary>
+        /// <remarks>
+        ///     Also true for timeouts that surface as <c>TaskCanceledException</c>, for example from
+        ///     <c>HttpClient</c>.
+        /// </remarks>
+        /// <value>
+        ///     True if canceled, false if not.
+        /// </value>
+        /// =================================================================================================
+        public bool IsCanceled => Exception.IsTypeOfOperationCancel();
+
+        /// -------------------------------------------------------------------------------------------------
+        /// <summary>
         ///     Initializes a new instance of the <see cref="TryResult{T}"/> class.
         /// </summary>
         /// <param name="value">The value.</param>
