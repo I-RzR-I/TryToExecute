@@ -544,25 +544,6 @@ namespace TryToExecute.CodeExec
                 execFunc, onFailureResult, finallyExecAction, exceptionLogger, forceCallGarbageCollector);
         }
 
-        /// -------------------------------------------------------------------------------------------------
-        /// <summary>
-        ///     Try to execute asynchronous.
-        /// </summary>
-        /// <typeparam name="TResult">Type of the result.</typeparam>
-        /// <typeparam name="TLogger">Type of the logger.</typeparam>
-        /// <param name="execFunc">The execute function.</param>
-        /// <param name="onFailureResult">The on failure result.</param>
-        /// <param name="exceptionLogger">The exception logger.</param>
-        /// <param name="finallyExecAction">The finally execute action.</param>
-        /// <param name="forceCallGarbageCollector">
-        ///     (Optional) True to force call garbage collector.
-        /// </param>
-        /// <param name="cancellationToken">(Optional) A token that allows processing to be cancelled.</param>
-        /// <returns>
-        ///     A TResult.
-        /// </returns>
-        /// =================================================================================================
-
         /// <summary>
         ///     Try to execute asynchronous.
         /// </summary>

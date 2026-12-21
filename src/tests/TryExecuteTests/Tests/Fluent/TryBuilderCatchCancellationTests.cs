@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using TryToExecute.Builder;
+using TryToExecute.Enums;
 using TryToExecute.Models;
 
 namespace TryExecuteTests.Tests.Fluent
@@ -23,6 +24,587 @@ namespace TryExecuteTests.Tests.Fluent
             Assert.AreSame(expected, result.Exception);
             Assert.IsTrue(result.IsCanceled);
             Assert.AreEqual(default(T), result.Value);
+        }
+
+        private static void ThrowCanceledFromHelper()
+        {
+            throw new OperationCanceledException("helper");
+        }
+
+        private static TryRetryOptions CreateZeroDelayRetryOptions(int maxAttempts, Action<int, Exception> onRetry)
+        {
+            return new TryRetryOptions
+            {
+                MaxAttempts = maxAttempts,
+                Strategy = TryRetryBackoffStrategy.Fixed,
+                BaseDelay = TimeSpan.Zero,
+                UseJitter = false,
+                OnRetry = onRetry
+            };
+        }
+
+        private static void AssertFallbackCanceled(
+            TryResult<int> result,
+            OperationCanceledException expected,
+            List<string> order,
+            List<OperationCanceledException> received)
+        {
+            CollectionAssert.AreEqual(new[] { "catch", "cancel", "finally" }, order);
+            Assert.AreEqual(1, received.Count);
+            Assert.AreSame(expected, received[0]);
+            AssertCanceledResult(result, expected);
+        }
+
+        private static void AssertHandledAsCancellation(
+            TryResult<int> result,
+            OperationCanceledException expected,
+            List<string> order,
+            List<OperationCanceledException> received)
+        {
+            CollectionAssert.AreEqual(new[] { "cancel", "finally" }, order);
+            Assert.AreEqual(1, received.Count);
+            Assert.AreSame(expected, received[0]);
+            AssertCanceledResult(result, expected);
+        }
+
+        private static void AssertRegularFailure(TryResult<int> result, AggregateException expected, List<string> order)
+        {
+            CollectionAssert.AreEqual(new[] { "catch", "finally" }, order);
+            Assert.IsNotNull(result);
+            Assert.IsFalse(result.Succeeded);
+            Assert.AreSame(expected, result.Exception);
+            Assert.IsFalse(result.IsCanceled);
+        }
+
+        [TestMethod]
+        public async Task ExecuteAsync_CatchCancellation_FallbackAsyncThrowsOce_HandlerRunsAfterCatch_FinallyLast_CanceledResult_Test()
+        {
+            var fallbackOce = new OperationCanceledException("fallback cancelled");
+            var order = new List<string>();
+            var received = new List<OperationCanceledException>();
+
+            var result = await TryBuilder.Do<int>(async () =>
+                {
+                    await Task.Yield();
+
+                    throw new InvalidOperationException("boom");
+                })
+                .Catch<InvalidOperationException>(ex => { order.Add("catch"); })
+                .Fallback((Func<Task<int>>)(async () =>
+                {
+                    await Task.Yield();
+
+                    throw fallbackOce;
+                }))
+                .CatchCancellation(ex =>
+                {
+                    order.Add("cancel");
+                    received.Add(ex);
+                })
+                .Finally(() => { order.Add("finally"); })
+                .ExecuteAsync();
+
+            AssertFallbackCanceled(result, fallbackOce, order, received);
+        }
+
+        [TestMethod]
+        public async Task ExecuteAsync_CatchCancellation_FallbackAsyncWithTokenThrowsOce_HandlerRunsAfterCatch_FinallyLast_CanceledResult_Test()
+        {
+            var fallbackOce = new OperationCanceledException("fallback cancelled");
+            var order = new List<string>();
+            var received = new List<OperationCanceledException>();
+
+            var result = await TryBuilder.Do<int>(async () =>
+                {
+                    await Task.Yield();
+
+                    throw new InvalidOperationException("boom");
+                })
+                .Catch<InvalidOperationException>(ex => { order.Add("catch"); })
+                .Fallback((Func<CancellationToken, Task<int>>)(async ct =>
+                {
+                    await Task.Yield();
+
+                    throw fallbackOce;
+                }))
+                .CatchCancellation(ex =>
+                {
+                    order.Add("cancel");
+                    received.Add(ex);
+                })
+                .Finally(() => { order.Add("finally"); })
+                .ExecuteAsync();
+
+            AssertFallbackCanceled(result, fallbackOce, order, received);
+        }
+
+        [TestMethod]
+        public void Execute_CatchCancellation_FallbackSyncWithTokenThrowsOce_HandlerRunsAfterCatch_FinallyLast_CanceledResult_Test()
+        {
+            var fallbackOce = new OperationCanceledException("fallback cancelled");
+            var order = new List<string>();
+            var received = new List<OperationCanceledException>();
+
+            var result = TryBuilder.Do((Func<int>)(() => throw new InvalidOperationException("boom")))
+                .Catch<InvalidOperationException>(ex => { order.Add("catch"); })
+                .Fallback((Func<CancellationToken, int>)(ct => throw fallbackOce))
+                .CatchCancellation(ex =>
+                {
+                    order.Add("cancel");
+                    received.Add(ex);
+                })
+                .Finally(() => { order.Add("finally"); })
+                .Execute();
+
+            AssertFallbackCanceled(result, fallbackOce, order, received);
+        }
+
+        [TestMethod]
+        public async Task ExecuteAsync_CatchCancellation_FallbackThrowsAllOceAggregate_RepresentativeHandled_CanceledResult_Test()
+        {
+            var oce = new OperationCanceledException("fallback cancelled");
+            var order = new List<string>();
+            var received = new List<OperationCanceledException>();
+
+            var result = await TryBuilder.Do<int>(async () =>
+                {
+                    await Task.Yield();
+
+                    throw new InvalidOperationException("boom");
+                })
+                .Catch<InvalidOperationException>(ex => { order.Add("catch"); })
+                .Fallback((Func<int>)(() => throw new AggregateException(oce)))
+                .CatchCancellation(ex =>
+                {
+                    order.Add("cancel");
+                    received.Add(ex);
+                })
+                .Finally(() => { order.Add("finally"); })
+                .ExecuteAsync();
+
+            AssertFallbackCanceled(result, oce, order, received);
+        }
+
+        [TestMethod]
+        public void Execute_CatchCancellation_FallbackThrowsAllOceAggregate_RepresentativeHandled_CanceledResult_Test()
+        {
+            var oce = new OperationCanceledException("fallback cancelled");
+            var order = new List<string>();
+            var received = new List<OperationCanceledException>();
+
+            var result = TryBuilder.Do((Func<int>)(() => throw new InvalidOperationException("boom")))
+                .Catch<InvalidOperationException>(ex => { order.Add("catch"); })
+                .Fallback((Func<int>)(() => throw new AggregateException(oce)))
+                .CatchCancellation(ex =>
+                {
+                    order.Add("cancel");
+                    received.Add(ex);
+                })
+                .Finally(() => { order.Add("finally"); })
+                .Execute();
+
+            AssertFallbackCanceled(result, oce, order, received);
+        }
+
+        [TestMethod]
+        public async Task ExecuteAsync_CatchCancellation_FallbackThrowsMixedAggregate_AggregateIsResult_HandlersNotRun_NotCanceled_Test()
+        {
+            var mixed = new AggregateException(new OperationCanceledException("cancelled"), new InvalidOperationException("other"));
+            var order = new List<string>();
+
+            var result = await TryBuilder.Do<int>(async () =>
+                {
+                    await Task.Yield();
+
+                    throw new InvalidOperationException("boom");
+                })
+                .Catch<InvalidOperationException>(ex => { order.Add("catch"); })
+                .Fallback((Func<int>)(() => throw mixed))
+                .CatchCancellation(ex => { order.Add("cancel"); })
+                .Finally(() => { order.Add("finally"); })
+                .ExecuteAsync();
+
+            AssertRegularFailure(result, mixed, order);
+        }
+
+        [TestMethod]
+        public void Execute_CatchCancellation_FallbackThrowsMixedAggregate_AggregateIsResult_HandlersNotRun_NotCanceled_Test()
+        {
+            var mixed = new AggregateException(new OperationCanceledException("cancelled"), new InvalidOperationException("other"));
+            var order = new List<string>();
+
+            var result = TryBuilder.Do((Func<int>)(() => throw new InvalidOperationException("boom")))
+                .Catch<InvalidOperationException>(ex => { order.Add("catch"); })
+                .Fallback((Func<int>)(() => throw mixed))
+                .CatchCancellation(ex => { order.Add("cancel"); })
+                .Finally(() => { order.Add("finally"); })
+                .Execute();
+
+            AssertRegularFailure(result, mixed, order);
+        }
+
+        [TestMethod]
+        public async Task ExecuteAsync_CatchCancellation_TryThrowsNestedSingleChainAggregateOfOce_RepresentativeHandled_Test()
+        {
+            var oce = new OperationCanceledException("inner");
+            var order = new List<string>();
+            var received = new List<OperationCanceledException>();
+
+            var result = await TryBuilder.Do<int>(async () =>
+                {
+                    await Task.Yield();
+
+                    throw new AggregateException(new AggregateException(oce));
+                })
+                .Catch<AggregateException>(ex => { order.Add("catch"); })
+                .Fallback(() =>
+                {
+                    order.Add("fallback");
+
+                    return 1;
+                })
+                .CatchCancellation(ex =>
+                {
+                    order.Add("cancel");
+                    received.Add(ex);
+                })
+                .Finally(() => { order.Add("finally"); })
+                .ExecuteAsync();
+
+            AssertHandledAsCancellation(result, oce, order, received);
+        }
+
+        [TestMethod]
+        public void Execute_CatchCancellation_TryThrowsNestedSingleChainAggregateOfOce_RepresentativeHandled_Test()
+        {
+            var oce = new OperationCanceledException("inner");
+            var order = new List<string>();
+            var received = new List<OperationCanceledException>();
+
+            var result = TryBuilder.Do((Func<int>)(() => throw new AggregateException(new AggregateException(oce))))
+                .Catch<AggregateException>(ex => { order.Add("catch"); })
+                .Fallback(() =>
+                {
+                    order.Add("fallback");
+
+                    return 1;
+                })
+                .CatchCancellation(ex =>
+                {
+                    order.Add("cancel");
+                    received.Add(ex);
+                })
+                .Finally(() => { order.Add("finally"); })
+                .Execute();
+
+            AssertHandledAsCancellation(result, oce, order, received);
+        }
+
+        [TestMethod]
+        public async Task ExecuteAsync_CatchCancellation_TryThrowsMixedDepthAggregateOfOces_ShallowestOceIsRepresentative_Test()
+        {
+            var deepOce = new OperationCanceledException("deep");
+            var shallowOce = new OperationCanceledException("shallow");
+            var order = new List<string>();
+            var received = new List<OperationCanceledException>();
+
+            var result = await TryBuilder.Do<int>(async () =>
+                {
+                    await Task.Yield();
+
+                    throw new AggregateException(new AggregateException(deepOce), shallowOce);
+                })
+                .Catch<AggregateException>(ex => { order.Add("catch"); })
+                .Fallback(() =>
+                {
+                    order.Add("fallback");
+
+                    return 1;
+                })
+                .CatchCancellation(ex =>
+                {
+                    order.Add("cancel");
+                    received.Add(ex);
+                })
+                .Finally(() => { order.Add("finally"); })
+                .ExecuteAsync();
+
+            AssertHandledAsCancellation(result, shallowOce, order, received);
+        }
+
+        [TestMethod]
+        public void Execute_CatchCancellation_TryThrowsMixedDepthAggregateOfOces_ShallowestOceIsRepresentative_Test()
+        {
+            var deepOce = new OperationCanceledException("deep");
+            var shallowOce = new OperationCanceledException("shallow");
+            var order = new List<string>();
+            var received = new List<OperationCanceledException>();
+
+            var result = TryBuilder.Do((Func<int>)(() => throw new AggregateException(new AggregateException(deepOce), shallowOce)))
+                .Catch<AggregateException>(ex => { order.Add("catch"); })
+                .Fallback(() =>
+                {
+                    order.Add("fallback");
+
+                    return 1;
+                })
+                .CatchCancellation(ex =>
+                {
+                    order.Add("cancel");
+                    received.Add(ex);
+                })
+                .Finally(() => { order.Add("finally"); })
+                .Execute();
+
+            AssertHandledAsCancellation(result, shallowOce, order, received);
+        }
+
+        [TestMethod]
+        public async Task ExecuteAsync_CatchCancellation_TryThrowsEmptyAggregate_RegularFailurePath_HandlerNotRun_NotCanceled_Test()
+        {
+            var empty = new AggregateException();
+            var order = new List<string>();
+
+            var result = await TryBuilder.Do<int>(async () =>
+                {
+                    await Task.Yield();
+
+                    throw empty;
+                })
+                .Catch<AggregateException>(ex => { order.Add("catch"); })
+                .CatchCancellation(ex => { order.Add("cancel"); })
+                .Finally(() => { order.Add("finally"); })
+                .ExecuteAsync();
+
+            AssertRegularFailure(result, empty, order);
+        }
+
+        [TestMethod]
+        public void Execute_CatchCancellation_TryThrowsEmptyAggregate_RegularFailurePath_HandlerNotRun_NotCanceled_Test()
+        {
+            var empty = new AggregateException();
+            var order = new List<string>();
+
+            var result = TryBuilder.Do((Func<int>)(() => throw empty))
+                .Catch<AggregateException>(ex => { order.Add("catch"); })
+                .CatchCancellation(ex => { order.Add("cancel"); })
+                .Finally(() => { order.Add("finally"); })
+                .Execute();
+
+            AssertRegularFailure(result, empty, order);
+        }
+
+        [TestMethod]
+        public async Task ExecuteAsync_CatchCancellation_TryThrowsMixedAggregate_RegularFailurePath_HandlerNotRun_NotCanceled_Test()
+        {
+            var mixed = new AggregateException(new OperationCanceledException("cancelled"), new InvalidOperationException("other"));
+            var order = new List<string>();
+
+            var result = await TryBuilder.Do<int>(async () =>
+                {
+                    await Task.Yield();
+
+                    throw mixed;
+                })
+                .Catch<AggregateException>(ex => { order.Add("catch"); })
+                .CatchCancellation(ex => { order.Add("cancel"); })
+                .Finally(() => { order.Add("finally"); })
+                .ExecuteAsync();
+
+            AssertRegularFailure(result, mixed, order);
+        }
+
+        [TestMethod]
+        public void Execute_CatchCancellation_TryThrowsMixedAggregate_RegularFailurePath_HandlerNotRun_NotCanceled_Test()
+        {
+            var mixed = new AggregateException(new OperationCanceledException("cancelled"), new InvalidOperationException("other"));
+            var order = new List<string>();
+
+            var result = TryBuilder.Do((Func<int>)(() => throw mixed))
+                .Catch<AggregateException>(ex => { order.Add("catch"); })
+                .CatchCancellation(ex => { order.Add("cancel"); })
+                .Finally(() => { order.Add("finally"); })
+                .Execute();
+
+            AssertRegularFailure(result, mixed, order);
+        }
+
+        [TestMethod]
+        public async Task ExecuteAsync_CatchCancellation_RetryWithForeignTokenOceAggregate_SingleAttempt_NoRetryCallback_Handled_Test()
+        {
+            using var builderCts = new CancellationTokenSource();
+            using var foreignCts = new CancellationTokenSource();
+            foreignCts.Cancel();
+
+            var foreignOce = new OperationCanceledException("foreign", foreignCts.Token);
+            var attempts = 0;
+            var retries = 0;
+            var received = new List<OperationCanceledException>();
+
+            var result = await TryBuilder.Do<int>(async ct =>
+                {
+                    attempts++;
+                    await Task.Yield();
+
+                    throw new AggregateException(foreignOce);
+                }, builderCts.Token)
+                .Retry(CreateZeroDelayRetryOptions(3, (attempt, ex) => retries++))
+                .CatchCancellation(ex => received.Add(ex))
+                .ExecuteAsync();
+
+            Assert.AreEqual(1, attempts);
+            Assert.AreEqual(0, retries);
+            Assert.AreEqual(1, received.Count);
+            Assert.AreSame(foreignOce, received[0]);
+            AssertCanceledResult(result, foreignOce);
+        }
+
+        [TestMethod]
+        public void Execute_CatchCancellation_RetryWithForeignTokenOceAggregate_SingleAttempt_NoRetryCallback_Handled_Test()
+        {
+            using var builderCts = new CancellationTokenSource();
+            using var foreignCts = new CancellationTokenSource();
+            foreignCts.Cancel();
+
+            var foreignOce = new OperationCanceledException("foreign", foreignCts.Token);
+            var attempts = 0;
+            var retries = 0;
+            var received = new List<OperationCanceledException>();
+
+            var result = TryBuilder.Do((Func<CancellationToken, int>)(ct =>
+                {
+                    attempts++;
+
+                    throw new AggregateException(foreignOce);
+                }), builderCts.Token)
+                .Retry(CreateZeroDelayRetryOptions(3, (attempt, ex) => retries++))
+                .CatchCancellation(ex => received.Add(ex))
+                .Execute();
+
+            Assert.AreEqual(1, attempts);
+            Assert.AreEqual(0, retries);
+            Assert.AreEqual(1, received.Count);
+            Assert.AreSame(foreignOce, received[0]);
+            AssertCanceledResult(result, foreignOce);
+        }
+
+        [TestMethod]
+        public async Task ExecuteAsync_CatchCancellation_RetryWithMixedAggregate_AllAttemptsRun_RetryCallbackPerAttempt_HandlerNotRun_NotCanceled_Test()
+        {
+            var mixed = new AggregateException(new OperationCanceledException("cancelled"), new InvalidOperationException("other"));
+            var attempts = 0;
+            var retries = 0;
+            var cancelHandlerRan = false;
+
+            var result = await TryBuilder.Do<int>(async () =>
+                {
+                    attempts++;
+                    await Task.Yield();
+
+                    throw mixed;
+                })
+                .Retry(CreateZeroDelayRetryOptions(2, (attempt, ex) => retries++))
+                .CatchCancellation(ex => cancelHandlerRan = true)
+                .ExecuteAsync();
+
+            Assert.AreEqual(2, attempts);
+            Assert.AreEqual(2, retries);
+            Assert.IsFalse(cancelHandlerRan);
+            Assert.IsNotNull(result);
+            Assert.IsFalse(result.Succeeded);
+            Assert.AreSame(mixed, result.Exception);
+            Assert.IsFalse(result.IsCanceled);
+        }
+
+        [TestMethod]
+        public void Execute_CatchCancellation_RetryWithMixedAggregate_AllAttemptsRun_RetryCallbackPerAttempt_HandlerNotRun_NotCanceled_Test()
+        {
+            var mixed = new AggregateException(new OperationCanceledException("cancelled"), new InvalidOperationException("other"));
+            var attempts = 0;
+            var retries = 0;
+            var cancelHandlerRan = false;
+
+            var result = TryBuilder.Do((Func<int>)(() =>
+                {
+                    attempts++;
+
+                    throw mixed;
+                }))
+                .Retry(CreateZeroDelayRetryOptions(2, (attempt, ex) => retries++))
+                .CatchCancellation(ex => cancelHandlerRan = true)
+                .Execute();
+
+            Assert.AreEqual(2, attempts);
+            Assert.AreEqual(2, retries);
+            Assert.IsFalse(cancelHandlerRan);
+            Assert.IsNotNull(result);
+            Assert.IsFalse(result.Succeeded);
+            Assert.AreSame(mixed, result.Exception);
+            Assert.IsFalse(result.IsCanceled);
+        }
+
+        [TestMethod]
+        public async Task ExecuteAsync_CatchCancellation_AggregateOfOceFromHelper_RepresentativeKeepsOriginalStackTrace_Test()
+        {
+            OperationCanceledException captured = null;
+            var handlerCalls = 0;
+
+            var result = await TryBuilder.Do(async () =>
+                {
+                    await Task.Yield();
+
+                    try
+                    {
+                        ThrowCanceledFromHelper();
+                    }
+                    catch (OperationCanceledException e)
+                    {
+                        captured = e;
+
+                        throw new AggregateException(e);
+                    }
+                })
+                .CatchCancellation(ex => handlerCalls++)
+                .ExecuteAsync();
+
+            Assert.IsNotNull(result);
+            Assert.IsNotNull(captured);
+            Assert.AreEqual(1, handlerCalls);
+            Assert.AreSame(captured, result.Exception);
+            Assert.IsTrue(result.IsCanceled);
+            Assert.IsNotNull(result.Exception.StackTrace);
+            StringAssert.Contains(result.Exception.StackTrace, nameof(ThrowCanceledFromHelper));
+        }
+
+        [TestMethod]
+        public void Execute_CatchCancellation_AggregateOfOceFromHelper_RepresentativeKeepsOriginalStackTrace_Test()
+        {
+            OperationCanceledException captured = null;
+            var handlerCalls = 0;
+
+            var result = TryBuilder.Do((Action)(() =>
+                {
+                    try
+                    {
+                        ThrowCanceledFromHelper();
+                    }
+                    catch (OperationCanceledException e)
+                    {
+                        captured = e;
+
+                        throw new AggregateException(e);
+                    }
+                }))
+                .CatchCancellation(ex => handlerCalls++)
+                .Execute();
+
+            Assert.IsNotNull(result);
+            Assert.IsNotNull(captured);
+            Assert.AreEqual(1, handlerCalls);
+            Assert.AreSame(captured, result.Exception);
+            Assert.IsTrue(result.IsCanceled);
+            Assert.IsNotNull(result.Exception.StackTrace);
+            StringAssert.Contains(result.Exception.StackTrace, nameof(ThrowCanceledFromHelper));
         }
 
         [TestMethod]

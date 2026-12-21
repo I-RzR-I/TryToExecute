@@ -19,6 +19,7 @@
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
+using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
 using TryToExecute.Extensions;
@@ -47,10 +48,8 @@ namespace TryToExecute.Builder
         private readonly IList<Action<OperationCanceledException>> _cancellationHandlers = new List<Action<OperationCanceledException>>();
 
         /// <summary>
-        ///     (Immutable)
-        ///     The message of the compile-time guard against asynchronous cancellation handlers.
-        /// </summary>
-        ///     (Immutable) message describing the asynchronous handler not supported.
+        ///     (Immutable) the message of the compile-time guard against asynchronous cancellation
+        ///     handlers.
         /// </summary>
         private const string AsyncHandlerNotSupportedMessage =
             "Asynchronous cancellation handlers are not supported on the synchronous builder (they would run as async void). " +
@@ -138,19 +137,21 @@ namespace TryToExecute.Builder
 
         /// <summary>
         ///     Opts in to handling <see cref="OperationCanceledException"/> (including
-        ///     <see cref="TaskCanceledException"/>) raised by the try block: the handler runs and
-        ///     <see cref="Execute"/> returns a failed result with
+        ///     <see cref="TaskCanceledException"/>) raised by the try block, the retry policy around it or
+        ///     <c>Fallback</c> (including an <see cref="AggregateException"/> made only of cancellations):
+        ///     the handler runs and <see cref="Execute"/> returns a failed result with
         ///     <see cref="TryResult{T}.IsCanceled"/> set instead of throwing.
         /// </summary>
         /// <remarks>
         ///     Limitations:
         ///     <list type="bullet">
-        ///         <item><description>Covers only the try block and the retry policy around it.</description></item>
-        ///         <item><description>An <see cref="OperationCanceledException"/> thrown from a <c>Catch</c> or <c>Fallback</c> handler still propagates.</description></item>
-        ///         <item><description><c>Fallback</c> is not run on cancellation; <c>Finally</c> blocks still run, after the cancellation handlers.</description></item>
-        ///         <item><description>An <see cref="AggregateException"/> wrapping a cancellation is not unwrapped and follows the regular failure path.</description></item>
+        ///         <item><description>Covers the try block, the retry policy around it and <c>Fallback</c>.</description></item>
+        ///         <item><description>An <see cref="OperationCanceledException"/> (or an <see cref="AggregateException"/> of cancellations) thrown from a <c>Catch</c> handler still propagates unchanged.</description></item>
+        ///         <item><description>When the try block is cancelled, <c>Fallback</c> is not run; <c>Finally</c> blocks still run, after the cancellation handlers.</description></item>
+        ///         <item><description>When the cancellation comes from <c>Fallback</c>, the matching <c>Catch</c> handler has already run with the original failure, but only if one matched it, and that failure is not in the result. When combining <c>Fallback</c> with <c>CatchCancellation</c>, register a catch-all <c>Catch&lt;Exception&gt;</c> (or log) so the original failure is observed.</description></item>
+        ///         <item><description>An <see cref="AggregateException"/> that, once flattened, is non-empty and contains only cancellations is unwrapped to its first inner cancellation after flattening, which is then handled like a direct cancellation and is not retried; the other cancellations in the aggregate are not in the result. A mixed or empty aggregate is not unwrapped and follows the regular failure path.</description></item>
         ///         <item><description>Handlers run in registration order; an exception thrown by a handler propagates and stops later handlers.</description></item>
-        ///         <item><description>Configure the builder before calling <see cref="Execute"/>: it is not thread-safe, and a handler registered during execution does not run in that execution.</description></item>
+        ///         <item><description>Configure the builder before calling <see cref="Execute"/>: it is not thread-safe, and registering handlers while the builder is executing is not supported, and its effect is unspecified.</description></item>
         ///         <item><description>If cancellation happens during a retry backoff, the result carries the cancellation exception, not the earlier transient failure; log it in <c>OnRetry</c> if needed.</description></item>
         ///         <item><description>Handlers must be synchronous: an <c>async</c> lambda is rejected at compile time; use <c>TryBuilderAsync&lt;T&gt;</c> for asynchronous handlers.</description></item>
         ///     </list>
@@ -343,20 +344,29 @@ namespace TryToExecute.Builder
         /// </returns>
         public TryResult<T> Execute()
         {
+            var cancellationOptIn = _cancellationHandlers.Count > 0;
+
             try
             {
-                var resultValue = BaseRetryPolicy.IsNotNull()
-                    ? BaseRetryPolicy.Execute(() => _tryBlockWithToken(BaseCancellationToken), BaseCancellationToken)
-                    : _tryBlockWithToken(BaseCancellationToken);
+                T resultValue;
+                if (BaseRetryPolicy.IsNotNull())
+                {
+                    resultValue = cancellationOptIn
+                        ? BaseRetryPolicy.Execute(() => SurfaceCancellation(BaseCancellationToken), BaseCancellationToken)
+                        : BaseRetryPolicy.Execute(() => _tryBlockWithToken(BaseCancellationToken), BaseCancellationToken);
+                }
+                else
+                {
+                    resultValue = cancellationOptIn
+                        ? SurfaceCancellation(BaseCancellationToken)
+                        : _tryBlockWithToken(BaseCancellationToken);
+                }
 
                 return TryResult<T>.FromValue(resultValue);
             }
             catch (OperationCanceledException operationCanceled) when (_cancellationHandlers.Count > 0)
             {
-                var handlerCount = _cancellationHandlers.Count;
-
-                for (var i = 0; i < handlerCount; i++)
-                    _cancellationHandlers[i](operationCanceled);
+                HandleCancellation(operationCanceled);
 
                 return TryResult<T>.FromException(operationCanceled);
             }
@@ -386,6 +396,12 @@ namespace TryToExecute.Builder
 
                         return TryResult<T>.FromValue(fallback);
                     }
+                }
+                catch (Exception fallbackFailure) when (cancellationOptIn && fallbackFailure.TryGetCancellation(out var fallbackCanceled))
+                {
+                    HandleCancellation(fallbackCanceled);
+
+                    return TryResult<T>.FromException(fallbackCanceled);
                 }
                 catch (Exception fallbackException) when (fallbackException.IsTypeOfOperationCancel().IsFalse())
                 {
@@ -419,6 +435,44 @@ namespace TryToExecute.Builder
                         }
                     }
                 }
+            }
+        }
+
+        /// <summary>
+        ///     Runs every registered cancellation handler, in registration order, with the given
+        ///     cancellation. Handlers registered while this method runs are not run.
+        /// </summary>
+        /// <param name="canceled">The cancellation to hand to the handlers.</param>
+        private void HandleCancellation(OperationCanceledException canceled)
+        {
+            var handlerCount = _cancellationHandlers.Count;
+
+            for (var i = 0; i < handlerCount; i++)
+                _cancellationHandlers[i](canceled);
+        }
+
+        /// <summary>
+        ///     Runs the try block and surfaces an <see cref="AggregateException"/> that contains only
+        ///     cancellations as its first inner cancellation, keeping the original stack trace.
+        /// </summary>
+        /// <exception cref="AggregateException">
+        ///     Thrown when an Aggregate error condition occurs.
+        /// </exception>
+        /// <param name="cancellationToken">A token that allows processing to be cancelled.</param>
+        /// <returns>
+        ///     The try block result.
+        /// </returns>
+        private T SurfaceCancellation(CancellationToken cancellationToken)
+        {
+            try
+            {
+                return _tryBlockWithToken(cancellationToken);
+            }
+            catch (AggregateException aggregate) when (aggregate.TryGetCancellation(out var canceled))
+            {
+                ExceptionDispatchInfo.Capture(canceled).Throw();
+
+                throw;
             }
         }
     }

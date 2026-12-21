@@ -47,5 +47,54 @@ namespace TryToExecute.Extensions
         /// </returns>
         internal static bool IsTypeOfOperationCancel(this Exception ex)
             => ex is OperationCanceledException;
+
+        /// <summary>
+        ///     An Exception extension method that tries to get the cancellation the given exception
+        ///     represents: the exception itself when it is an <see cref="OperationCanceledException"/>,
+        ///     or the first inner cancellation of a flattened, non-empty
+        ///     <see cref="AggregateException"/> that contains only cancellations.
+        /// </summary>
+        /// <param name="ex">The ex to act on.</param>
+        /// <param name="canceled">[out] The cancellation, or null when there is none.</param>
+        /// <returns>
+        ///     True if the exception represents a cancellation, false if not.
+        /// </returns>
+        internal static bool TryGetCancellation(this Exception ex, out OperationCanceledException canceled)
+        {
+            if (ex is OperationCanceledException direct)
+            {
+                canceled = direct;
+
+                return true;
+            }
+
+            if (ex is AggregateException aggregate)
+            {
+                var inner = aggregate.Flatten().InnerExceptions;
+                if (inner.Count > 0)
+                {
+                    var allCanceled = true;
+                    foreach (var innerException in inner)
+                    {
+                        if (innerException is OperationCanceledException)
+                            continue;
+
+                        allCanceled = false;
+                        break;
+                    }
+
+                    if (allCanceled)
+                    {
+                        canceled = (OperationCanceledException)inner[0];
+
+                        return true;
+                    }
+                }
+            }
+
+            canceled = null;
+
+            return false;
+        }
     }
 }
