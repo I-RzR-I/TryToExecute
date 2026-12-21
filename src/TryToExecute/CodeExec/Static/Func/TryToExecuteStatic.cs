@@ -33,7 +33,6 @@ namespace TryToExecute.CodeExec
     /// <inheritdoc cref="CodeExec.TryCatchExecuteStaticBase"/>
     public partial class TryCatchExecuteStaticBase
     {
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute.
         /// </summary>
@@ -46,7 +45,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected static TResult TryToExecute<TResult>(
             TResult execRequest,
             TResult onFailureResult,
@@ -54,7 +52,6 @@ namespace TryToExecute.CodeExec
             => InternalTryCatchExecHelper.TryIt<TResult, TResult, TResult>(
                 execRequest, onFailureResult, forceCallGarbageCollector);
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute.
         /// </summary>
@@ -68,7 +65,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected static TResult TryToExecute<TResult>(
             TResult execRequest,
             TResult onFailureResult,
@@ -81,7 +77,6 @@ namespace TryToExecute.CodeExec
                 execRequest, onFailureResult, finallyExecFunc, forceCallGarbageCollector);
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute.
         /// </summary>
@@ -94,7 +89,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected static TResult TryToExecute<TResult>(
             Func<TResult> execFunc,
             TResult onFailureResult,
@@ -106,7 +100,6 @@ namespace TryToExecute.CodeExec
                 execFunc, onFailureResult, forceCallGarbageCollector);
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute.
         /// </summary>
@@ -120,7 +113,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected static TResult TryToExecute<TResult>(
             Func<TResult> execFunc,
             TResult onFailureResult,
@@ -135,7 +127,7 @@ namespace TryToExecute.CodeExec
         }
 
 #if NETSTANDARD2_0_OR_GREATER
-        /// -------------------------------------------------------------------------------------------------
+
         /// <summary>
         ///     Try to execute.
         /// </summary>
@@ -150,7 +142,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected static TResult TryToExecute<TResult, TLogger>(
             Func<TResult> execFunc,
             TResult onFailureResult,
@@ -166,7 +157,7 @@ namespace TryToExecute.CodeExec
 #endif
 
 #if NETSTANDARD2_0_OR_GREATER
-        /// -------------------------------------------------------------------------------------------------
+
         /// <summary>
         ///     Try to execute.
         /// </summary>
@@ -182,7 +173,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected static TResult TryToExecute<TResult, TLogger>(
             Func<TResult> execFunc,
             TResult onFailureResult,
@@ -199,7 +189,6 @@ namespace TryToExecute.CodeExec
         }
 #endif
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute.
         /// </summary>
@@ -212,7 +201,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected static TResult TryToExecute<TResult>(
             Func<TResult> execFunc,
             Func<TResult> onFailureResult,
@@ -225,7 +213,6 @@ namespace TryToExecute.CodeExec
                 execFunc, onFailureResult, forceCallGarbageCollector);
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute.
         /// </summary>
@@ -238,7 +225,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected static TResult TryToExecute<TResult>(
             Func<TResult> execFunc,
             Func<Exception, TResult> onFailureResult,
@@ -251,7 +237,6 @@ namespace TryToExecute.CodeExec
                 execFunc, onFailureResult, forceCallGarbageCollector);
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute.
         /// </summary>
@@ -265,7 +250,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected static TResult TryToExecute<TResult>(
             Func<TResult> execFunc,
             Func<TResult> onFailureResult,
@@ -280,7 +264,6 @@ namespace TryToExecute.CodeExec
                 execFunc, onFailureResult, finallyExecFunc, forceCallGarbageCollector);
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute.
         /// </summary>
@@ -294,7 +277,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected static TResult TryToExecute<TResult>(
             Func<TResult> execFunc,
             Func<Exception, TResult> onFailureResult,
@@ -310,7 +292,7 @@ namespace TryToExecute.CodeExec
         }
 
 #if NETSTANDARD2_0_OR_GREATER
-        /// -------------------------------------------------------------------------------------------------
+
         /// <summary>
         ///     Try to execute.
         /// </summary>
@@ -325,7 +307,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected static TResult TryToExecute<TResult, TLogger>(
             Func<TResult> execFunc,
             Func<TResult> onFailureResult,
@@ -342,7 +323,7 @@ namespace TryToExecute.CodeExec
 #endif
 
 #if NETSTANDARD2_0_OR_GREATER
-        /// -------------------------------------------------------------------------------------------------
+
         /// <summary>
         ///     Try to execute.
         /// </summary>
@@ -357,7 +338,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected static TResult TryToExecute<TResult, TLogger>(
             Func<TResult> execFunc,
             Func<Exception, TResult> onFailureResult,
@@ -374,7 +354,7 @@ namespace TryToExecute.CodeExec
 #endif
 
 #if NETSTANDARD2_0_OR_GREATER
-        /// -------------------------------------------------------------------------------------------------
+
         /// <summary>
         ///     Try to execute.
         /// </summary>
@@ -390,7 +370,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected static TResult TryToExecute<TResult, TLogger>(
             Func<TResult> execFunc,
             Func<TResult> onFailureResult,
@@ -409,7 +388,7 @@ namespace TryToExecute.CodeExec
 #endif
 
 #if NETSTANDARD2_0_OR_GREATER
-        /// -------------------------------------------------------------------------------------------------
+
         /// <summary>
         ///     Try to execute.
         /// </summary>
@@ -425,7 +404,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected static TResult TryToExecute<TResult, TLogger>(
             Func<TResult> execFunc,
             Func<Exception, TResult> onFailureResult,

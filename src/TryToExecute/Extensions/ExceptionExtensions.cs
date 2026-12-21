@@ -22,14 +22,11 @@ using System;
 
 namespace TryToExecute.Extensions
 {
-    /// -------------------------------------------------------------------------------------------------
     /// <summary>
     ///     An exception extensions.
     /// </summary>
-    /// =================================================================================================
     internal static class ExceptionExtensions
     {
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     An Exception extension method that is type of the given exception.
         /// </summary>
@@ -38,11 +35,9 @@ namespace TryToExecute.Extensions
         /// <returns>
         ///     True if type of, false if not.
         /// </returns>
-        /// =================================================================================================
         internal static bool IsTypeOf<TException>(this Exception ex) where TException : Exception
             => ex.GetType() == typeof(TException);
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     An Exception extension method that query if 'ex' is type of operation cancel.
         /// </summary>
@@ -50,7 +45,6 @@ namespace TryToExecute.Extensions
         /// <returns>
         ///     True if type of operation cancel, false if not.
         /// </returns>
-        /// =================================================================================================
         internal static bool IsTypeOfOperationCancel(this Exception ex)
             => ex is OperationCanceledException;
     }

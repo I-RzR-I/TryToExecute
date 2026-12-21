@@ -35,7 +35,6 @@ namespace TryToExecute.CodeExec
     /// <inheritdoc cref="CodeExec.TryCatchExecuteBase"/>
     public abstract partial class TryCatchExecuteBase
     {
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute asynchronous.
         /// </summary>
@@ -49,7 +48,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected virtual async Task<TResult> TryToExecuteAsync<TResult>(
             Func<Task<TResult>> execFunc,
             TResult onFailureResult,
@@ -62,7 +60,6 @@ namespace TryToExecute.CodeExec
                 execFunc, onFailureResult, finallyExecAction, forceCallGarbageCollector);
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute asynchronous.
         /// </summary>
@@ -73,11 +70,12 @@ namespace TryToExecute.CodeExec
         /// <param name="forceCallGarbageCollector">
         ///     (Optional) True to force call garbage collector.
         /// </param>
-        /// <param name="cancellationToken">(Optional) A token that allows processing to be cancelled.</param>
+        /// <param name="cancellationToken">
+        ///     (Optional) A token that allows processing to be cancelled.
+        /// </param>
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected virtual async Task<TResult> TryToExecuteAsync<TResult>(
             Func<CancellationToken, Task<TResult>> execFunc,
             TResult onFailureResult,
@@ -92,7 +90,7 @@ namespace TryToExecute.CodeExec
         }
 
 #if NETSTANDARD2_0_OR_GREATER
-        /// -------------------------------------------------------------------------------------------------
+
         /// <summary>
         ///     Try to execute asynchronous.
         /// </summary>
@@ -108,7 +106,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected virtual async Task<TResult> TryToExecuteAsync<TResult, TLogger>(
             Func<Task<TResult>> execFunc,
             TResult onFailureResult,
@@ -123,7 +120,6 @@ namespace TryToExecute.CodeExec
                 execFunc, onFailureResult, finallyExecAction, exceptionLogger, forceCallGarbageCollector);
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute asynchronous.
         /// </summary>
@@ -136,11 +132,12 @@ namespace TryToExecute.CodeExec
         /// <param name="forceCallGarbageCollector">
         ///     (Optional) True to force call garbage collector.
         /// </param>
-        /// <param name="cancellationToken">(Optional) A token that allows processing to be cancelled.</param>
+        /// <param name="cancellationToken">
+        ///     (Optional) A token that allows processing to be cancelled.
+        /// </param>
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected virtual async Task<TResult> TryToExecuteAsync<TResult, TLogger>(
             Func<CancellationToken, Task<TResult>> execFunc,
             TResult onFailureResult,
@@ -157,7 +154,6 @@ namespace TryToExecute.CodeExec
         }
 #endif
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute asynchronous.
         /// </summary>
@@ -171,7 +167,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected virtual async Task<TResult> TryToExecuteAsync<TResult>(
             Func<Task<TResult>> execFunc,
             Func<TResult> onFailureResult,
@@ -185,7 +180,6 @@ namespace TryToExecute.CodeExec
                 execFunc, onFailureResult, finallyExecAction, forceCallGarbageCollector);
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute asynchronous.
         /// </summary>
@@ -196,11 +190,12 @@ namespace TryToExecute.CodeExec
         /// <param name="forceCallGarbageCollector">
         ///     (Optional) True to force call garbage collector.
         /// </param>
-        /// <param name="cancellationToken">(Optional) A token that allows processing to be cancelled.</param>
+        /// <param name="cancellationToken">
+        ///     (Optional) A token that allows processing to be cancelled.
+        /// </param>
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected virtual async Task<TResult> TryToExecuteAsync<TResult>(
             Func<CancellationToken, Task<TResult>> execFunc,
             Func<TResult> onFailureResult,
@@ -215,7 +210,6 @@ namespace TryToExecute.CodeExec
                 execFunc, onFailureResult, finallyExecAction, forceCallGarbageCollector, cancellationToken);
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute asynchronous.
         /// </summary>
@@ -229,7 +223,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected virtual async Task<TResult> TryToExecuteAsync<TResult>(
             Func<Task<TResult>> execFunc,
             Func<Exception, TResult> onFailureResult,
@@ -243,7 +236,6 @@ namespace TryToExecute.CodeExec
                 execFunc, onFailureResult, finallyExecAction, forceCallGarbageCollector);
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute asynchronous.
         /// </summary>
@@ -254,11 +246,12 @@ namespace TryToExecute.CodeExec
         /// <param name="forceCallGarbageCollector">
         ///     (Optional) True to force call garbage collector.
         /// </param>
-        /// <param name="cancellationToken">(Optional) A token that allows processing to be cancelled.</param>
+        /// <param name="cancellationToken">
+        ///     (Optional) A token that allows processing to be cancelled.
+        /// </param>
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected virtual async Task<TResult> TryToExecuteAsync<TResult>(
             Func<CancellationToken, Task<TResult>> execFunc,
             Func<Exception, TResult> onFailureResult,
@@ -274,7 +267,7 @@ namespace TryToExecute.CodeExec
         }
 
 #if NETSTANDARD2_0_OR_GREATER
-        /// -------------------------------------------------------------------------------------------------
+
         /// <summary>
         ///     Try to execute asynchronous.
         /// </summary>
@@ -290,7 +283,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected virtual async Task<TResult> TryToExecuteAsync<TResult, TLogger>(
             Func<Task<TResult>> execFunc,
             Func<TResult> onFailureResult,
@@ -306,7 +298,6 @@ namespace TryToExecute.CodeExec
                 execFunc, onFailureResult, finallyExecAction, exceptionLogger, forceCallGarbageCollector);
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute asynchronous.
         /// </summary>
@@ -319,11 +310,12 @@ namespace TryToExecute.CodeExec
         /// <param name="forceCallGarbageCollector">
         ///     (Optional) True to force call garbage collector.
         /// </param>
-        /// <param name="cancellationToken">(Optional) A token that allows processing to be cancelled.</param>
+        /// <param name="cancellationToken">
+        ///     (Optional) A token that allows processing to be cancelled.
+        /// </param>
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected virtual async Task<TResult> TryToExecuteAsync<TResult, TLogger>(
             Func<CancellationToken, Task<TResult>> execFunc,
             Func<TResult> onFailureResult,
@@ -342,7 +334,7 @@ namespace TryToExecute.CodeExec
 #endif
 
 #if NETSTANDARD2_0_OR_GREATER
-        /// -------------------------------------------------------------------------------------------------
+
         /// <summary>
         ///     Try to execute asynchronous.
         /// </summary>
@@ -358,7 +350,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected virtual async Task<TResult> TryToExecuteAsync<TResult, TLogger>(
             Func<Task<TResult>> execFunc,
             Func<Exception, TResult> onFailureResult,
@@ -374,7 +365,6 @@ namespace TryToExecute.CodeExec
                 execFunc, onFailureResult, finallyExecAction, exceptionLogger, forceCallGarbageCollector);
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute asynchronous.
         /// </summary>
@@ -387,11 +377,12 @@ namespace TryToExecute.CodeExec
         /// <param name="forceCallGarbageCollector">
         ///     (Optional) True to force call garbage collector.
         /// </param>
-        /// <param name="cancellationToken">(Optional) A token that allows processing to be cancelled.</param>
+        /// <param name="cancellationToken">
+        ///     (Optional) A token that allows processing to be cancelled.
+        /// </param>
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected virtual async Task<TResult> TryToExecuteAsync<TResult, TLogger>(
             Func<CancellationToken, Task<TResult>> execFunc,
             Func<Exception, TResult> onFailureResult,
@@ -409,7 +400,6 @@ namespace TryToExecute.CodeExec
         }
 #endif
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute asynchronous.
         /// </summary>
@@ -423,7 +413,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected virtual async Task<TResult> TryToExecuteAsync<TResult>(
             Func<Task<TResult>> execFunc,
             Func<Task<TResult>> onFailureResult,
@@ -437,7 +426,6 @@ namespace TryToExecute.CodeExec
                 execFunc, onFailureResult, finallyExecAction, forceCallGarbageCollector);
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute asynchronous.
         /// </summary>
@@ -448,11 +436,12 @@ namespace TryToExecute.CodeExec
         /// <param name="forceCallGarbageCollector">
         ///     (Optional) True to force call garbage collector.
         /// </param>
-        /// <param name="cancellationToken">(Optional) A token that allows processing to be cancelled.</param>
+        /// <param name="cancellationToken">
+        ///     (Optional) A token that allows processing to be cancelled.
+        /// </param>
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected virtual async Task<TResult> TryToExecuteAsync<TResult>(
             Func<CancellationToken, Task<TResult>> execFunc,
             Func<Task<TResult>> onFailureResult,
@@ -467,7 +456,6 @@ namespace TryToExecute.CodeExec
                 execFunc, onFailureResult, finallyExecAction, forceCallGarbageCollector, cancellationToken);
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute asynchronous.
         /// </summary>
@@ -481,7 +469,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected virtual async Task<TResult> TryToExecuteAsync<TResult>(
             Func<Task<TResult>> execFunc,
             Func<Exception, Task<TResult>> onFailureResult,
@@ -495,7 +482,6 @@ namespace TryToExecute.CodeExec
                 execFunc, onFailureResult, finallyExecAction, forceCallGarbageCollector);
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute asynchronous.
         /// </summary>
@@ -506,11 +492,12 @@ namespace TryToExecute.CodeExec
         /// <param name="forceCallGarbageCollector">
         ///     (Optional) True to force call garbage collector.
         /// </param>
-        /// <param name="cancellationToken">(Optional) A token that allows processing to be cancelled.</param>
+        /// <param name="cancellationToken">
+        ///     (Optional) A token that allows processing to be cancelled.
+        /// </param>
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected virtual async Task<TResult> TryToExecuteAsync<TResult>(
             Func<CancellationToken, Task<TResult>> execFunc,
             Func<Exception, Task<TResult>> onFailureResult,
@@ -526,7 +513,7 @@ namespace TryToExecute.CodeExec
         }
 
 #if NETSTANDARD2_0_OR_GREATER
-        /// -------------------------------------------------------------------------------------------------
+
         /// <summary>
         ///     Try to execute asynchronous.
         /// </summary>
@@ -542,7 +529,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected virtual async Task<TResult> TryToExecuteAsync<TResult, TLogger>(
             Func<Task<TResult>> execFunc,
             Func<Task<TResult>> onFailureResult,
@@ -576,6 +562,25 @@ namespace TryToExecute.CodeExec
         ///     A TResult.
         /// </returns>
         /// =================================================================================================
+
+        /// <summary>
+        ///     Try to execute asynchronous.
+        /// </summary>
+        /// <typeparam name="TResult">Type of the result.</typeparam>
+        /// <typeparam name="TLogger">Type of the logger.</typeparam>
+        /// <param name="execFunc">The execute function.</param>
+        /// <param name="onFailureResult">The on failure result.</param>
+        /// <param name="exceptionLogger">The exception logger.</param>
+        /// <param name="finallyExecAction">The finally execute action.</param>
+        /// <param name="forceCallGarbageCollector">
+        ///     (Optional) True to force call garbage collector.
+        /// </param>
+        /// <param name="cancellationToken">
+        ///     (Optional) A token that allows processing to be cancelled.
+        /// </param>
+        /// <returns>
+        ///     A TResult.
+        /// </returns>
         protected virtual async Task<TResult> TryToExecuteAsync<TResult, TLogger>(
             Func<CancellationToken, Task<TResult>> execFunc,
             Func<Task<TResult>> onFailureResult,
@@ -594,7 +599,7 @@ namespace TryToExecute.CodeExec
 #endif
 
 #if NETSTANDARD2_0_OR_GREATER
-        /// -------------------------------------------------------------------------------------------------
+
         /// <summary>
         ///     Try to execute asynchronous.
         /// </summary>
@@ -610,7 +615,6 @@ namespace TryToExecute.CodeExec
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected virtual async Task<TResult> TryToExecuteAsync<TResult, TLogger>(
             Func<Task<TResult>> execFunc,
             Func<Exception, Task<TResult>> onFailureResult,
@@ -626,7 +630,6 @@ namespace TryToExecute.CodeExec
                 execFunc, onFailureResult, finallyExecAction, exceptionLogger, forceCallGarbageCollector);
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try to execute asynchronous.
         /// </summary>
@@ -639,11 +642,12 @@ namespace TryToExecute.CodeExec
         /// <param name="forceCallGarbageCollector">
         ///     (Optional) True to force call garbage collector.
         /// </param>
-        /// <param name="cancellationToken">(Optional) A token that allows processing to be cancelled.</param>
+        /// <param name="cancellationToken">
+        ///     (Optional) A token that allows processing to be cancelled.
+        /// </param>
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         protected virtual async Task<TResult> TryToExecuteAsync<TResult, TLogger>(
             Func<CancellationToken, Task<TResult>> execFunc,
             Func<Exception, Task<TResult>> onFailureResult,

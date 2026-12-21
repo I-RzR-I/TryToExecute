@@ -30,14 +30,11 @@ using Microsoft.Extensions.Logging;
 
 namespace TryToExecute.Helpers
 {
-    /// -------------------------------------------------------------------------------------------------
     /// <summary>
     ///     An internal try catch execute helper.
     /// </summary>
-    /// =================================================================================================
     internal static class InternalTryCatchExecHelper
     {
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try request execution.
         /// </summary>
@@ -52,7 +49,6 @@ namespace TryToExecute.Helpers
         /// <returns>
         ///     A TExecResult.
         /// </returns>
-        /// =================================================================================================
         internal static TExecResult TryIt<TExecResult, TExecRequest, TFailureExecRequest>(
             TExecRequest execRequest,
             TFailureExecRequest onFailureRequest,
@@ -82,7 +78,6 @@ namespace TryToExecute.Helpers
             }
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try request execution asynchronous.
         /// </summary>
@@ -97,7 +92,6 @@ namespace TryToExecute.Helpers
         /// <returns>
         ///     A TExecResult.
         /// </returns>
-        /// =================================================================================================
         internal static async Task<TExecResult> TryItAsync<TExecResult, TExecRequest, TFailureExecRequest>(
             TExecRequest execRequest,
             TFailureExecRequest onFailureRequest,
@@ -131,7 +125,6 @@ namespace TryToExecute.Helpers
             }
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try request execution asynchronous, with cancellation support.
         /// </summary>
@@ -147,7 +140,6 @@ namespace TryToExecute.Helpers
         /// <returns>
         ///     A TExecResult.
         /// </returns>
-        /// =================================================================================================
         internal static async Task<TExecResult> TryItAsync<TExecResult, TExecRequest, TFailureExecRequest>(
             TExecRequest execRequest,
             TFailureExecRequest onFailureRequest,
@@ -182,7 +174,6 @@ namespace TryToExecute.Helpers
             }
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try request execution.
         /// </summary>
@@ -199,7 +190,6 @@ namespace TryToExecute.Helpers
         /// <returns>
         ///     A TExecResult.
         /// </returns>
-        /// =================================================================================================
         internal static TExecResult TryIt<TExecResult, TExecRequest, TFailureExecRequest, TFinallyExecRequest>(
             TExecRequest execRequest,
             TFailureExecRequest onFailureRequest,
@@ -232,7 +222,6 @@ namespace TryToExecute.Helpers
             }
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try request execution asynchronous.
         /// </summary>
@@ -249,7 +238,6 @@ namespace TryToExecute.Helpers
         /// <returns>
         ///     A TExecResult.
         /// </returns>
-        /// =================================================================================================
         internal static async Task<TExecResult> TryItAsync<TExecResult, TExecRequest, TFailureExecRequest, TFinallyExecRequest>(
             TExecRequest execRequest,
             TFailureExecRequest onFailureRequest,
@@ -289,7 +277,6 @@ namespace TryToExecute.Helpers
             }
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try request execution asynchronous, with cancellation support.
         /// </summary>
@@ -307,7 +294,6 @@ namespace TryToExecute.Helpers
         /// <returns>
         ///     A TExecResult.
         /// </returns>
-        /// =================================================================================================
         internal static async Task<TExecResult> TryItAsync<TExecResult, TExecRequest, TFailureExecRequest, TFinallyExecRequest>(
             TExecRequest execRequest,
             TFailureExecRequest onFailureRequest,
@@ -350,7 +336,6 @@ namespace TryToExecute.Helpers
 
 #if NETSTANDARD2_0_OR_GREATER
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try request execution.
         /// </summary>
@@ -367,7 +352,6 @@ namespace TryToExecute.Helpers
         /// <returns>
         ///     A TExecResult.
         /// </returns>
-        /// =================================================================================================
         internal static TExecResult TryIt<TExecResult, TExecRequest, TFailureExecRequest, TLogger>(
             TExecRequest execRequest,
             TFailureExecRequest onFailureRequest,
@@ -400,7 +384,6 @@ namespace TryToExecute.Helpers
             }
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try request execution asynchronous.
         /// </summary>
@@ -417,7 +400,6 @@ namespace TryToExecute.Helpers
         /// <returns>
         ///     A TExecResult.
         /// </returns>
-        /// =================================================================================================
         internal static async Task<TExecResult> TryItAsync<TExecResult, TExecRequest, TFailureExecRequest, TLogger>(
             TExecRequest execRequest,
             TFailureExecRequest onFailureRequest,
@@ -454,7 +436,6 @@ namespace TryToExecute.Helpers
             }
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try request execution asynchronous, with cancellation support.
         /// </summary>
@@ -472,7 +453,6 @@ namespace TryToExecute.Helpers
         /// <returns>
         ///     A TExecResult.
         /// </returns>
-        /// =================================================================================================
         internal static async Task<TExecResult> TryItAsync<TExecResult, TExecRequest, TFailureExecRequest, TLogger>(
             TExecRequest execRequest,
             TFailureExecRequest onFailureRequest,
@@ -510,7 +490,6 @@ namespace TryToExecute.Helpers
             }
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try request execution.
         /// </summary>
@@ -529,7 +508,6 @@ namespace TryToExecute.Helpers
         /// <returns>
         ///     A TExecResult.
         /// </returns>
-        /// =================================================================================================
         internal static TExecResult TryIt<TExecResult, TExecRequest, TFailureExecRequest, TFinallyExecRequest, TLogger>(
             TExecRequest execRequest,
             TFailureExecRequest onFailureRequest,
@@ -565,7 +543,6 @@ namespace TryToExecute.Helpers
             }
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try request execution asynchronous.
         /// </summary>
@@ -584,7 +561,6 @@ namespace TryToExecute.Helpers
         /// <returns>
         ///     A TExecResult.
         /// </returns>
-        /// =================================================================================================
         internal static async Task<TExecResult> TryItAsync<TExecResult, TExecRequest, TFailureExecRequest, TFinallyExecRequest, TLogger>(
             TExecRequest execRequest,
             TFailureExecRequest onFailureRequest,
@@ -627,7 +603,6 @@ namespace TryToExecute.Helpers
             }
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Try request execution asynchronous, with cancellation support.
         /// </summary>
@@ -647,7 +622,6 @@ namespace TryToExecute.Helpers
         /// <returns>
         ///     A TExecResult.
         /// </returns>
-        /// =================================================================================================
         internal static async Task<TExecResult> TryItAsync<TExecResult, TExecRequest, TFailureExecRequest, TFinallyExecRequest, TLogger>(
             TExecRequest execRequest,
             TFailureExecRequest onFailureRequest,

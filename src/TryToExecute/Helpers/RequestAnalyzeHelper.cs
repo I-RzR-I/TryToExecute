@@ -25,14 +25,11 @@ using TryToExecute.Extensions;
 
 namespace TryToExecute.Helpers
 {
-    /// -------------------------------------------------------------------------------------------------
     /// <summary>
     ///     A request analyze helper.
     /// </summary>
-    /// =================================================================================================
     internal static class RequestAnalyzeHelper
     {
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Determine if is task type.
         /// </summary>
@@ -41,11 +38,9 @@ namespace TryToExecute.Helpers
         /// <returns>
         ///     True if it succeeds, false if it fails.
         /// </returns>
-        /// =================================================================================================
         internal static bool CheckIfIsTaskType<TResult, TRequest>()
             => CheckIfIsTaskType<TRequest>() || CheckIfIsTaskType<TResult>();
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Determine if is task type.
         /// </summary>
@@ -53,7 +48,6 @@ namespace TryToExecute.Helpers
         /// <returns>
         ///     True if it succeeds, false if it fails.
         /// </returns>
-        /// =================================================================================================
         internal static bool CheckIfIsTaskType<TTaskParam>()
         {
             var type = typeof(TTaskParam);

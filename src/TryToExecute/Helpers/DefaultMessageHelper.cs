@@ -18,25 +18,19 @@
 
 namespace TryToExecute.Helpers
 {
-    /// -------------------------------------------------------------------------------------------------
     /// <summary>
     ///     A default message helper.
     /// </summary>
-    /// =================================================================================================
     internal class DefaultMessageHelper
     {
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     (Immutable) the internal error on try to execute.
         /// </summary>
-        /// =================================================================================================
         internal const string InternalErrorOnTryExecute = "An internal error occurred while trying to execute generic try/catch!";
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     (Immutable) the invalid operation retry policy.
         /// </summary>
-        /// =================================================================================================
         internal const string InvalidOperationRetryPolicy = "An internal error occurred on RetryPolicy failed without capturing an exception.";
     }
 }

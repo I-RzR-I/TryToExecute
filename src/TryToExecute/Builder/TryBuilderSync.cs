@@ -29,61 +29,49 @@ using TryToExecute.Models.Internal;
 
 namespace TryToExecute.Builder
 {
-    /// -------------------------------------------------------------------------------------------------
     /// <summary>
     ///     Sync fluent builder for try/catch/finally flows.
     /// </summary>
     /// <typeparam name="T">Generic type parameter.</typeparam>
     /// <seealso cref="T:TryToExecute.Builder.TryBuilderBase" />
-    /// =================================================================================================
     public class TryBuilderSync<T> : TryBuilderBase
     {
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     (Immutable) the try block with token.
         /// </summary>
-        /// =================================================================================================
         private readonly Func<CancellationToken, T> _tryBlockWithToken;
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     (Immutable) the cancellation handlers, in registration order.
         /// </summary>
-        /// =================================================================================================
         private readonly IList<Action<OperationCanceledException>> _cancellationHandlers = new List<Action<OperationCanceledException>>();
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
+        ///     (Immutable)
         ///     The message of the compile-time guard against asynchronous cancellation handlers.
         /// </summary>
-        /// =================================================================================================
+        ///     (Immutable) message describing the asynchronous handler not supported.
+        /// </summary>
         private const string AsyncHandlerNotSupportedMessage =
             "Asynchronous cancellation handlers are not supported on the synchronous builder (they would run as async void). " +
             "Use TryBuilder.Do(async ...) and TryBuilderAsync<T>.CatchCancellation instead.";
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     The fallback synchronize.
         /// </summary>
-        /// =================================================================================================
         private Func<T> _fallbackSync;
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     The fallback synchronize with token.
         /// </summary>
-        /// =================================================================================================
         private Func<CancellationToken, T> _fallbackSyncWithToken;
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Initializes a new instance of the <see cref="TryBuilderSync{T}" /> class.
         /// </summary>
         /// <param name="tryBlock">The try block.</param>
-        /// =================================================================================================
         public TryBuilderSync(Func<T> tryBlock) : this(_ => tryBlock(), CancellationToken.None) { }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Initializes a new instance of the <see cref="TryBuilderSync{T}" /> class.
         /// </summary>
@@ -91,7 +79,6 @@ namespace TryToExecute.Builder
         /// <param name="cancellationToken">
         ///     (Optional) A token that allows processing to be cancelled.
         /// </param>
-        /// =================================================================================================
         public TryBuilderSync(Func<CancellationToken, T> tryBlockWithToken, CancellationToken cancellationToken = default)
         {
             if (tryBlockWithToken.IsNull())
@@ -101,7 +88,6 @@ namespace TryToExecute.Builder
             BaseCancellationToken = cancellationToken;
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Catches the given handler (Exception catch handler).
         /// </summary>
@@ -110,7 +96,6 @@ namespace TryToExecute.Builder
         /// <returns>
         ///     A TryBuilderSync&lt;T&gt;
         /// </returns>
-        /// =================================================================================================
         public TryBuilderSync<T> Catch<TException>(Action<TException> handler)
             where TException : Exception
         {
@@ -127,7 +112,6 @@ namespace TryToExecute.Builder
             return this;
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Catches the given handler (Exception catch handler).
         /// </summary>
@@ -136,7 +120,6 @@ namespace TryToExecute.Builder
         /// <returns>
         ///     A TryBuilderSync&lt;T&gt;
         /// </returns>
-        /// =================================================================================================
         public TryBuilderSync<T> Catch<TException>(Action<TException, CancellationToken> handler)
             where TException : Exception
         {
@@ -153,7 +136,6 @@ namespace TryToExecute.Builder
             return this;
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Opts in to handling <see cref="OperationCanceledException"/> (including
         ///     <see cref="TaskCanceledException"/>) raised by the try block: the handler runs and
@@ -187,7 +169,6 @@ namespace TryToExecute.Builder
         /// <returns>
         ///     A TryBuilderSync&lt;T&gt;
         /// </returns>
-        /// =================================================================================================
         public TryBuilderSync<T> CatchCancellation(Action<OperationCanceledException> handler)
         {
             if (handler.IsNull())
@@ -198,17 +179,15 @@ namespace TryToExecute.Builder
             return this;
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Opts in to handling cancellation; the handler also receives the token passed to
         ///     <c>Do</c> (<see cref="CancellationToken.None"/> when none was passed).
         /// </summary>
         /// <remarks>
         ///     See <see cref="CatchCancellation(Action{OperationCanceledException})"/> for the
-        ///     limitations. The token is usually already cancelled when the handler runs: do not pass
-        ///     it to cleanup or response I/O (use <see cref="CancellationToken.None"/> or a fresh
-        ///     timeout token), or the handler's own <see cref="OperationCanceledException"/> will
-        ///     propagate.
+        ///     limitations. The token is usually already cancelled when the handler runs: do not pass it
+        ///     to cleanup or response I/O (use <see cref="CancellationToken.None"/> or a fresh timeout
+        ///     token), or the handler's own <see cref="OperationCanceledException"/> will propagate. 
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         ///     Thrown when <paramref name="handler"/> is null.
@@ -217,7 +196,6 @@ namespace TryToExecute.Builder
         /// <returns>
         ///     A TryBuilderSync&lt;T&gt;
         /// </returns>
-        /// =================================================================================================
         public TryBuilderSync<T> CatchCancellation(Action<OperationCanceledException, CancellationToken> handler)
         {
             if (handler.IsNull())
@@ -228,7 +206,6 @@ namespace TryToExecute.Builder
             return this;
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Compile-time guard: asynchronous cancellation handlers are not supported on the
         ///     synchronous builder. Using this overload is a compile error.
@@ -238,29 +215,25 @@ namespace TryToExecute.Builder
         /// <returns>
         ///     Never returns.
         /// </returns>
-        /// =================================================================================================
         [Obsolete(AsyncHandlerNotSupportedMessage, true)]
         [EditorBrowsable(EditorBrowsableState.Never)]
         public TryBuilderSync<T> CatchCancellation(Func<OperationCanceledException, Task> handler)
             => throw new NotSupportedException(AsyncHandlerNotSupportedMessage);
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
-        ///     Compile-time guard: asynchronous cancellation handlers with a token are not supported
-        ///     on the synchronous builder. Using this overload is a compile error.
+        ///     Compile-time guard: asynchronous cancellation handlers with a token are not supported on
+        ///     the synchronous builder. Using this overload is a compile error.
         /// </summary>
         /// <exception cref="NotSupportedException">Always thrown.</exception>
         /// <param name="handler">The handler.</param>
         /// <returns>
         ///     Never returns.
         /// </returns>
-        /// =================================================================================================
         [Obsolete(AsyncHandlerNotSupportedMessage, true)]
         [EditorBrowsable(EditorBrowsableState.Never)]
         public TryBuilderSync<T> CatchCancellation(Func<OperationCanceledException, CancellationToken, Task> handler)
             => throw new NotSupportedException(AsyncHandlerNotSupportedMessage);
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     The final execution function (in the finally block).
         /// </summary>
@@ -268,7 +241,6 @@ namespace TryToExecute.Builder
         /// <returns>
         ///     A TryBuilderSync&lt;T&gt;
         /// </returns>
-        /// =================================================================================================
         public TryBuilderSync<T> Finally(Action finallyBlock)
         {
             if (finallyBlock.IsNull())
@@ -279,7 +251,6 @@ namespace TryToExecute.Builder
             return this;
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     The final execution function (in the finally block).
         /// </summary>
@@ -287,7 +258,6 @@ namespace TryToExecute.Builder
         /// <returns>
         ///     A TryBuilderSync&lt;T&gt;
         /// </returns>
-        /// =================================================================================================
         public TryBuilderSync<T> Finally(Action<CancellationToken> finallyBlock)
         {
             if (finallyBlock.IsNull())
@@ -298,7 +268,6 @@ namespace TryToExecute.Builder
             return this;
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     The retry execute function policy.
         /// </summary>
@@ -306,7 +275,6 @@ namespace TryToExecute.Builder
         /// <returns>
         ///     A TryBuilderSync&lt;T&gt;
         /// </returns>
-        /// =================================================================================================
         public TryBuilderSync<T> Retry(TryRetryPolicy policy)
         {
             if (policy.IsNull())
@@ -316,7 +284,6 @@ namespace TryToExecute.Builder
             return this;
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     The retry execute function option.
         /// </summary>
@@ -324,7 +291,6 @@ namespace TryToExecute.Builder
         /// <returns>
         ///     A TryBuilderSync&lt;T&gt;
         /// </returns>
-        /// =================================================================================================
         public TryBuilderSync<T> Retry(TryRetryOptions options)
         {
             if (options.IsNull())
@@ -335,7 +301,6 @@ namespace TryToExecute.Builder
             return this;
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     The fallback execute function.
         /// </summary>
@@ -343,7 +308,6 @@ namespace TryToExecute.Builder
         /// <returns>
         ///     A TryBuilderSync&lt;T&gt;
         /// </returns>
-        /// =================================================================================================
         public TryBuilderSync<T> Fallback(Func<T> fallback)
         {
             if (fallback.IsNull())
@@ -354,7 +318,6 @@ namespace TryToExecute.Builder
             return this;
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     The fallback execute function with the given token.
         /// </summary>
@@ -362,7 +325,6 @@ namespace TryToExecute.Builder
         /// <returns>
         ///     A TryBuilderSync&lt;T&gt;
         /// </returns>
-        /// =================================================================================================
         public TryBuilderSync<T> Fallback(Func<CancellationToken, T> fallbackWithToken)
         {
             if (fallbackWithToken.IsNull())
@@ -373,14 +335,12 @@ namespace TryToExecute.Builder
             return this;
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Execute the given flow.
         /// </summary>
         /// <returns>
         ///     A TryResult&lt;T&gt;
         /// </returns>
-        /// =================================================================================================
         public TryResult<T> Execute()
         {
             try
