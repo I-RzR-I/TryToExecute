@@ -1,0 +1,89 @@
+﻿// ***********************************************************************
+//  Assembly         : RzR.Shared.Extensions.TryToExecute
+//  Author           : RzR
+//  Created On       : 2026-12-21 16:00
+//
+//  Last Modified By : RzR
+//  Last Modified On : 2026-12-21 22:53
+// ***********************************************************************
+//  <copyright file="CancellationSurfaceAsync.cs" company="RzR SOFT & TECH">
+//   Copyright © RzR. All rights reserved.
+//  </copyright>
+//
+//  <summary>
+//  </summary>
+// ***********************************************************************
+
+#region U S A G E S
+
+using System;
+using System.Runtime.ExceptionServices;
+using System.Threading;
+using System.Threading.Tasks;
+using TryToExecute.Extensions;
+
+#endregion
+
+namespace TryToExecute.Builder.Internal
+{
+    /// <summary>
+    ///     Runs the asynchronous try block of a single execution, surfaces an <see cref="AggregateException"/>
+    ///     that contains only cancellations as its first inner cancellation (keeping the original
+    ///     stack trace) and records the most recent failure that is not a cancellation. One instance
+    ///     serves one execution, so no state is shared between executions of the builder. This class
+    ///     cannot be inherited.
+    /// </summary>
+    /// <typeparam name="T">Generic type parameter.</typeparam>
+    internal sealed class CancellationSurfaceAsync<T>
+    {
+        /// <summary>
+        ///     (Immutable) the try block with token.
+        /// </summary>
+        private readonly Func<CancellationToken, Task<T>> _tryBlock;
+
+        /// <summary>
+        ///     Initializes a new instance of the <see cref="CancellationSurfaceAsync{T}"/> class.
+        /// </summary>
+        /// <param name="tryBlock">The try block with token.</param>
+        internal CancellationSurfaceAsync(Func<CancellationToken, Task<T>> tryBlock)
+        {
+            _tryBlock = tryBlock;
+        }
+
+        /// <summary>
+        ///     Gets the most recent failure thrown by the try block that is not a cancellation, or null
+        ///     when there is none.
+        /// </summary>
+        internal Exception LastFailure { get; private set; }
+
+        /// <summary>
+        ///     Runs the try block.
+        /// </summary>
+        /// <exception cref="AggregateException">
+        ///     Thrown when an Aggregate error condition occurs.
+        /// </exception>
+        /// <param name="cancellationToken">A token that allows processing to be cancelled.</param>
+        /// <returns>
+        ///     The try block result.
+        /// </returns>
+        internal async Task<T> RunAsync(CancellationToken cancellationToken)
+        {
+            try
+            {
+                return await _tryBlock(cancellationToken);
+            }
+            catch (AggregateException aggregate) when (aggregate.TryGetCancellation(out var canceled))
+            {
+                ExceptionDispatchInfo.Capture(canceled).Throw();
+
+                throw;
+            }
+            catch (Exception failure) when (failure.IsTypeOfOperationCancel().IsFalse())
+            {
+                LastFailure = failure;
+
+                throw;
+            }
+        }
+    }
+}

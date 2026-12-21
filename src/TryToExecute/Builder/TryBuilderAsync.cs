@@ -18,9 +18,9 @@
 
 using System;
 using System.Collections.Generic;
-using System.Runtime.ExceptionServices;
 using System.Threading;
 using System.Threading.Tasks;
+using TryToExecute.Builder.Internal;
 using TryToExecute.Extensions;
 using TryToExecute.Models;
 using TryToExecute.Models.Internal;
@@ -45,6 +45,13 @@ namespace TryToExecute.Builder
         ///     (Immutable) the cancellation handlers, in registration order.
         /// </summary>
         private readonly IList<Func<OperationCanceledException, Task>> _cancellationHandlers = new List<Func<OperationCanceledException, Task>>();
+
+        /// <summary>
+        ///     (Immutable) the message thrown when an <c>async void</c> cancellation handler is
+        ///     registered.
+        /// </summary>
+        private const string AsyncVoidHandlerNotSupportedMessage =
+            "Async void cancellation handlers are not supported; use the Func<OperationCanceledException, Task> overload.";
 
         /// <summary>
         ///     The fallback asynchronous.
@@ -161,11 +168,11 @@ namespace TryToExecute.Builder
         ///         <item><description>Covers the try block, the retry policy around it and <c>Fallback</c>.</description></item>
         ///         <item><description>An <see cref="OperationCanceledException"/> (or an <see cref="AggregateException"/> of cancellations) thrown from a <c>Catch</c> handler still propagates unchanged.</description></item>
         ///         <item><description>When the try block is cancelled, <c>Fallback</c> is not run; <c>Finally</c> blocks still run, after the cancellation handlers.</description></item>
-        ///         <item><description>When the cancellation comes from <c>Fallback</c>, the matching <c>Catch</c> handler has already run with the original failure, but only if one matched it, and that failure is not in the result. When combining <c>Fallback</c> with <c>CatchCancellation</c>, register a catch-all <c>Catch&lt;Exception&gt;</c> (or log) so the original failure is observed.</description></item>
+        ///         <item><description>When the cancellation comes from <c>Fallback</c>, the matching <c>Catch</c> handler has already run with the original failure, but only if one matched it; the failure that triggered <c>Fallback</c> is in <see cref="TryResult{T}.OriginalException"/>.</description></item>
         ///         <item><description>An <see cref="AggregateException"/> that, once flattened, is non-empty and contains only cancellations is unwrapped to its first inner cancellation after flattening, which is then handled like a direct cancellation and is not retried; the other cancellations in the aggregate are not in the result. A mixed or empty aggregate is not unwrapped and follows the regular failure path.</description></item>
         ///         <item><description>Handlers run in registration order; an exception thrown by a handler propagates and stops later handlers.</description></item>
         ///         <item><description>Configure the builder before calling <see cref="ExecuteAsync"/>: it is not thread-safe, and registering handlers while the builder is executing is not supported, and its effect is unspecified.</description></item>
-        ///         <item><description>If cancellation happens during a retry backoff, the result carries the cancellation exception, not the earlier transient failure; log it in <c>OnRetry</c> if needed.</description></item>
+        ///         <item><description>If cancellation happens during a retry backoff, <see cref="TryResult{T}.Exception"/> is the cancellation and <see cref="TryResult{T}.OriginalException"/> is the most recent failure the try block threw before it, or null when there was none.</description></item>
         ///     </list>
         ///     Always branch on <see cref="TryResult{T}.IsCanceled"/> or <see cref="TryResult{T}.Succeeded"/>
         ///     before doing further side-effecting work: the handler may write a response or log, but a
@@ -223,10 +230,17 @@ namespace TryToExecute.Builder
         /// </summary>
         /// <remarks>
         ///     See <see cref="CatchCancellation(Func{OperationCanceledException, Task})"/> for the
-        ///     limitations.
+        ///     limitations. An <c>async void</c> handler (an <c>async</c> lambda or an <c>async void</c>
+        ///     method that binds to this overload) is rejected with <see cref="NotSupportedException"/> at
+        ///     registration; use the <see cref="Task"/>-returning overload instead. The check is
+        ///     best-effort: a synchronous handler that calls an <c>async void</c> method, or a delegate
+        ///     created from another delegate, is not detected.
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         ///     Thrown when <paramref name="handler"/> is null.
+        /// </exception>
+        /// <exception cref="NotSupportedException">
+        ///     Thrown when <paramref name="handler"/> is an <c>async void</c> method.
         /// </exception>
         /// <param name="handler">The handler.</param>
         /// <returns>
@@ -236,6 +250,9 @@ namespace TryToExecute.Builder
         {
             if (handler.IsNull())
                 handler.ThrowIfArgNull(nameof(handler));
+
+            if (handler.IsAsyncMethod())
+                throw new NotSupportedException(AsyncVoidHandlerNotSupportedMessage);
 
             _cancellationHandlers.Add(ex =>
             {
@@ -340,6 +357,16 @@ namespace TryToExecute.Builder
         /// <summary>
         ///     The fallback execute function.
         /// </summary>
+        /// <remarks>
+        ///     If <c>Fallback</c> throws, <see cref="TryResult{T}.Exception"/> is the exception it threw and
+        ///     <see cref="TryResult{T}.OriginalException"/> is the exception that triggered <c>Fallback</c>
+        ///     (null when <c>Fallback</c> rethrows that same instance). A cancellation thrown by
+        ///     <c>Fallback</c> becomes a result only when <c>CatchCancellation</c> is registered (an
+        ///     <see cref="AggregateException"/> made only of cancellations is then unwrapped to its first
+        ///     inner cancellation, which becomes <see cref="TryResult{T}.Exception"/>); otherwise an
+        ///     <see cref="OperationCanceledException"/> propagates, and an <see cref="AggregateException"/>
+        ///     made only of cancellations is returned as <see cref="TryResult{T}.Exception"/> unchanged.
+        /// </remarks>
         /// <param name="fallback">The fallback.</param>
         /// <returns>
         ///     A TryBuilderAsync&lt;T&gt;
@@ -357,6 +384,16 @@ namespace TryToExecute.Builder
         /// <summary>
         ///     The fallback execute function.
         /// </summary>
+        /// <remarks>
+        ///     If <c>Fallback</c> throws, <see cref="TryResult{T}.Exception"/> is the exception it threw and
+        ///     <see cref="TryResult{T}.OriginalException"/> is the exception that triggered <c>Fallback</c>
+        ///     (null when <c>Fallback</c> rethrows that same instance). A cancellation thrown by
+        ///     <c>Fallback</c> becomes a result only when <c>CatchCancellation</c> is registered (an
+        ///     <see cref="AggregateException"/> made only of cancellations is then unwrapped to its first
+        ///     inner cancellation, which becomes <see cref="TryResult{T}.Exception"/>); otherwise an
+        ///     <see cref="OperationCanceledException"/> propagates, and an <see cref="AggregateException"/>
+        ///     made only of cancellations is returned as <see cref="TryResult{T}.Exception"/> unchanged.
+        /// </remarks>
         /// <param name="fallbackAsync">The fallback asynchronous.</param>
         /// <returns>
         ///     A TryBuilderAsync&lt;T&gt;
@@ -374,6 +411,16 @@ namespace TryToExecute.Builder
         /// <summary>
         ///     The fallback execute function.
         /// </summary>
+        /// <remarks>
+        ///     If <c>Fallback</c> throws, <see cref="TryResult{T}.Exception"/> is the exception it threw and
+        ///     <see cref="TryResult{T}.OriginalException"/> is the exception that triggered <c>Fallback</c>
+        ///     (null when <c>Fallback</c> rethrows that same instance). A cancellation thrown by
+        ///     <c>Fallback</c> becomes a result only when <c>CatchCancellation</c> is registered (an
+        ///     <see cref="AggregateException"/> made only of cancellations is then unwrapped to its first
+        ///     inner cancellation, which becomes <see cref="TryResult{T}.Exception"/>); otherwise an
+        ///     <see cref="OperationCanceledException"/> propagates, and an <see cref="AggregateException"/>
+        ///     made only of cancellations is returned as <see cref="TryResult{T}.Exception"/> unchanged.
+        /// </remarks>
         /// <param name="fallbackAsyncWithToken">The fallback asynchronous with token.</param>
         /// <returns>
         ///     A TryBuilderAsync&lt;T&gt;
@@ -397,8 +444,11 @@ namespace TryToExecute.Builder
         public async Task<TryResult<T>> ExecuteAsync()
         {
             var cancellationOptIn = _cancellationHandlers.Count > 0;
+            var surface = cancellationOptIn
+                ? new CancellationSurfaceAsync<T>(_tryBlockWithToken)
+                : null;
             var tryBlock = cancellationOptIn
-                ? SurfaceCancellationAsync
+                ? surface.RunAsync
                 : _tryBlockWithToken;
 
             try
@@ -413,7 +463,7 @@ namespace TryToExecute.Builder
             {
                 await HandleCancellationAsync(operationCanceled);
 
-                return TryResult<T>.FromException(operationCanceled);
+                return new TryResult<T>(operationCanceled, surface?.LastFailure);
             }
             catch (Exception ex) when (ex.IsTypeOfOperationCancel().IsFalse())
             {
@@ -453,16 +503,17 @@ namespace TryToExecute.Builder
                 {
                     await HandleCancellationAsync(fallbackCanceled);
 
-                    return TryResult<T>.FromException(fallbackCanceled);
+                    return new TryResult<T>(fallbackCanceled, ex);
                 }
                 catch (Exception fallbackException) when (fallbackException.IsTypeOfOperationCancel().IsFalse())
                 {
                     /*
                      *  If fallback throws,
                      *  Treat fallback exception as the result exception!
-                     *  (original ex is lost unless you wrap)
+                     *  The exception that triggered the fallback is kept in OriginalException
+                     *  (unless Fallback rethrew the same instance).
                      */
-                    return TryResult<T>.FromException(fallbackException);
+                    return new TryResult<T>(fallbackException, ex);
                 }
 
                 return TryResult<T>.FromException(ex);
@@ -504,31 +555,6 @@ namespace TryToExecute.Builder
 
             for (var i = 0; i < handlerCount; i++)
                 await _cancellationHandlers[i](canceled);
-        }
-
-        /// <summary>
-        ///     Runs the try block and surfaces an <see cref="AggregateException"/> that contains only
-        ///     cancellations as its first inner cancellation, keeping the original stack trace.
-        /// </summary>
-        /// <exception cref="AggregateException">
-        ///     Thrown when an Aggregate error condition occurs.
-        /// </exception>
-        /// <param name="cancellationToken">A token that allows processing to be cancelled.</param>
-        /// <returns>
-        ///     The try block result.
-        /// </returns>
-        private async Task<T> SurfaceCancellationAsync(CancellationToken cancellationToken)
-        {
-            try
-            {
-                return await _tryBlockWithToken(cancellationToken);
-            }
-            catch (AggregateException aggregate) when (aggregate.TryGetCancellation(out var canceled))
-            {
-                ExceptionDispatchInfo.Capture(canceled).Throw();
-
-                throw;
-            }
         }
     }
 }

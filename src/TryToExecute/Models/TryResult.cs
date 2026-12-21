@@ -56,6 +56,46 @@ namespace TryToExecute.Models
         public Exception Exception { get; private set; }
 
         /// <summary>
+        ///     Gets the failure that <see cref="Exception"/> replaced, or null when there is none.
+        /// </summary>
+        /// <remarks>
+        ///     Set only when a builder replaced an earlier failure with a different exception:
+        ///     <list type="bullet">
+        ///         <item><description>
+        ///             <c>Fallback</c> threw (an ordinary exception, a mixed <see cref="AggregateException"/>,
+        ///             an <see cref="AggregateException"/> made only of cancellations when
+        ///             <c>CatchCancellation</c> is not registered, or a cancellation, including an
+        ///             <see cref="AggregateException"/> made only of cancellations, when
+        ///             <c>CatchCancellation</c> is registered):
+        ///             <see cref="Exception"/> is the exception thrown by <c>Fallback</c> (for an
+        ///             <see cref="AggregateException"/> made only of cancellations with <c>CatchCancellation</c>
+        ///             registered, its first inner cancellation) and this property is the
+        ///             exception that triggered <c>Fallback</c>. After retries that is the last attempt's failure,
+        ///             or any other exception the retry policy itself threw.
+        ///         </description></item>
+        ///         <item><description>
+        ///             <c>CatchCancellation</c> turned a cancellation from the try block or the retry policy into this
+        ///             result: this property is the most recent failure the try block threw in the same execution
+        ///             that was not handled as a cancellation, for example the failed attempt before a cancelled
+        ///             retry backoff.
+        ///         </description></item>
+        ///     </list>
+        ///     It is null on success, for a plain failure (including exhausted retries), for a cancellation
+        ///     with no earlier try block failure, and for results created by <see cref="FromValue"/> or
+        ///     <see cref="FromException"/>.
+        ///     It is never the same instance as <see cref="Exception"/> and is never an
+        ///     <see cref="OperationCanceledException"/> (it can be an <see cref="AggregateException"/> that
+        ///     contains cancellations). When it is not null, <see cref="Succeeded"/> is false;
+        ///     <see cref="IsCanceled"/> and <see cref="Succeeded"/> do not depend on it.
+        ///     It is diagnostic data: log it server-side and do not return it, or this result, in HTTP
+        ///     responses.
+        /// </remarks>
+        /// <value>
+        ///     The replaced failure, or null.
+        /// </value>
+        public Exception OriginalException { get; private set; }
+
+        /// <summary>
         ///     Gets a value indicating whether the operation ended with an
         ///     <see cref="OperationCanceledException"/> (including <c>TaskCanceledException</c>).
         /// 
@@ -94,6 +134,22 @@ namespace TryToExecute.Models
             Succeeded = false;
             Value = default;
             Exception = ex;
+        }
+
+        /// <summary>
+        ///     Initializes a new instance of the <see cref="TryResult{T}"/> class for a failure that
+        ///     replaced an earlier one.
+        /// </summary>
+        /// <param name="ex">The exception.</param>
+        /// <param name="originalException">
+        ///     The failure that <paramref name="ex"/> replaced, or null. The same instance as
+        ///     <paramref name="ex"/> is stored as null.
+        /// </param>
+        internal TryResult(Exception ex, Exception originalException) : this(ex)
+        {
+            OriginalException = ReferenceEquals(originalException, ex) 
+                ? null 
+                : originalException;
         }
 
         /// <summary>

@@ -46,6 +46,7 @@ namespace TryExecuteTests.Tests.Fluent
         private static void AssertFallbackCanceled(
             TryResult<int> result,
             OperationCanceledException expected,
+            Exception expectedOriginal,
             List<string> order,
             List<OperationCanceledException> received)
         {
@@ -53,6 +54,7 @@ namespace TryExecuteTests.Tests.Fluent
             Assert.AreEqual(1, received.Count);
             Assert.AreSame(expected, received[0]);
             AssertCanceledResult(result, expected);
+            Assert.AreSame(expectedOriginal, result.OriginalException);
         }
 
         private static void AssertHandledAsCancellation(
@@ -80,6 +82,7 @@ namespace TryExecuteTests.Tests.Fluent
         public async Task ExecuteAsync_CatchCancellation_FallbackAsyncThrowsOce_HandlerRunsAfterCatch_FinallyLast_CanceledResult_Test()
         {
             var fallbackOce = new OperationCanceledException("fallback cancelled");
+            var tryFailure = new InvalidOperationException("boom");
             var order = new List<string>();
             var received = new List<OperationCanceledException>();
 
@@ -87,7 +90,7 @@ namespace TryExecuteTests.Tests.Fluent
                 {
                     await Task.Yield();
 
-                    throw new InvalidOperationException("boom");
+                    throw tryFailure;
                 })
                 .Catch<InvalidOperationException>(ex => { order.Add("catch"); })
                 .Fallback((Func<Task<int>>)(async () =>
@@ -104,13 +107,14 @@ namespace TryExecuteTests.Tests.Fluent
                 .Finally(() => { order.Add("finally"); })
                 .ExecuteAsync();
 
-            AssertFallbackCanceled(result, fallbackOce, order, received);
+            AssertFallbackCanceled(result, fallbackOce, tryFailure, order, received);
         }
 
         [TestMethod]
         public async Task ExecuteAsync_CatchCancellation_FallbackAsyncWithTokenThrowsOce_HandlerRunsAfterCatch_FinallyLast_CanceledResult_Test()
         {
             var fallbackOce = new OperationCanceledException("fallback cancelled");
+            var tryFailure = new InvalidOperationException("boom");
             var order = new List<string>();
             var received = new List<OperationCanceledException>();
 
@@ -118,7 +122,7 @@ namespace TryExecuteTests.Tests.Fluent
                 {
                     await Task.Yield();
 
-                    throw new InvalidOperationException("boom");
+                    throw tryFailure;
                 })
                 .Catch<InvalidOperationException>(ex => { order.Add("catch"); })
                 .Fallback((Func<CancellationToken, Task<int>>)(async ct =>
@@ -135,17 +139,18 @@ namespace TryExecuteTests.Tests.Fluent
                 .Finally(() => { order.Add("finally"); })
                 .ExecuteAsync();
 
-            AssertFallbackCanceled(result, fallbackOce, order, received);
+            AssertFallbackCanceled(result, fallbackOce, tryFailure, order, received);
         }
 
         [TestMethod]
         public void Execute_CatchCancellation_FallbackSyncWithTokenThrowsOce_HandlerRunsAfterCatch_FinallyLast_CanceledResult_Test()
         {
             var fallbackOce = new OperationCanceledException("fallback cancelled");
+            var tryFailure = new InvalidOperationException("boom");
             var order = new List<string>();
             var received = new List<OperationCanceledException>();
 
-            var result = TryBuilder.Do((Func<int>)(() => throw new InvalidOperationException("boom")))
+            var result = TryBuilder.Do((Func<int>)(() => throw tryFailure))
                 .Catch<InvalidOperationException>(ex => { order.Add("catch"); })
                 .Fallback((Func<CancellationToken, int>)(ct => throw fallbackOce))
                 .CatchCancellation(ex =>
@@ -156,13 +161,14 @@ namespace TryExecuteTests.Tests.Fluent
                 .Finally(() => { order.Add("finally"); })
                 .Execute();
 
-            AssertFallbackCanceled(result, fallbackOce, order, received);
+            AssertFallbackCanceled(result, fallbackOce, tryFailure, order, received);
         }
 
         [TestMethod]
         public async Task ExecuteAsync_CatchCancellation_FallbackThrowsAllOceAggregate_RepresentativeHandled_CanceledResult_Test()
         {
             var oce = new OperationCanceledException("fallback cancelled");
+            var tryFailure = new InvalidOperationException("boom");
             var order = new List<string>();
             var received = new List<OperationCanceledException>();
 
@@ -170,7 +176,7 @@ namespace TryExecuteTests.Tests.Fluent
                 {
                     await Task.Yield();
 
-                    throw new InvalidOperationException("boom");
+                    throw tryFailure;
                 })
                 .Catch<InvalidOperationException>(ex => { order.Add("catch"); })
                 .Fallback((Func<int>)(() => throw new AggregateException(oce)))
@@ -182,17 +188,18 @@ namespace TryExecuteTests.Tests.Fluent
                 .Finally(() => { order.Add("finally"); })
                 .ExecuteAsync();
 
-            AssertFallbackCanceled(result, oce, order, received);
+            AssertFallbackCanceled(result, oce, tryFailure, order, received);
         }
 
         [TestMethod]
         public void Execute_CatchCancellation_FallbackThrowsAllOceAggregate_RepresentativeHandled_CanceledResult_Test()
         {
             var oce = new OperationCanceledException("fallback cancelled");
+            var tryFailure = new InvalidOperationException("boom");
             var order = new List<string>();
             var received = new List<OperationCanceledException>();
 
-            var result = TryBuilder.Do((Func<int>)(() => throw new InvalidOperationException("boom")))
+            var result = TryBuilder.Do((Func<int>)(() => throw tryFailure))
                 .Catch<InvalidOperationException>(ex => { order.Add("catch"); })
                 .Fallback((Func<int>)(() => throw new AggregateException(oce)))
                 .CatchCancellation(ex =>
@@ -203,20 +210,21 @@ namespace TryExecuteTests.Tests.Fluent
                 .Finally(() => { order.Add("finally"); })
                 .Execute();
 
-            AssertFallbackCanceled(result, oce, order, received);
+            AssertFallbackCanceled(result, oce, tryFailure, order, received);
         }
 
         [TestMethod]
         public async Task ExecuteAsync_CatchCancellation_FallbackThrowsMixedAggregate_AggregateIsResult_HandlersNotRun_NotCanceled_Test()
         {
             var mixed = new AggregateException(new OperationCanceledException("cancelled"), new InvalidOperationException("other"));
+            var tryFailure = new InvalidOperationException("boom");
             var order = new List<string>();
 
             var result = await TryBuilder.Do<int>(async () =>
                 {
                     await Task.Yield();
 
-                    throw new InvalidOperationException("boom");
+                    throw tryFailure;
                 })
                 .Catch<InvalidOperationException>(ex => { order.Add("catch"); })
                 .Fallback((Func<int>)(() => throw mixed))
@@ -225,15 +233,17 @@ namespace TryExecuteTests.Tests.Fluent
                 .ExecuteAsync();
 
             AssertRegularFailure(result, mixed, order);
+            Assert.AreSame(tryFailure, result.OriginalException);
         }
 
         [TestMethod]
         public void Execute_CatchCancellation_FallbackThrowsMixedAggregate_AggregateIsResult_HandlersNotRun_NotCanceled_Test()
         {
             var mixed = new AggregateException(new OperationCanceledException("cancelled"), new InvalidOperationException("other"));
+            var tryFailure = new InvalidOperationException("boom");
             var order = new List<string>();
 
-            var result = TryBuilder.Do((Func<int>)(() => throw new InvalidOperationException("boom")))
+            var result = TryBuilder.Do((Func<int>)(() => throw tryFailure))
                 .Catch<InvalidOperationException>(ex => { order.Add("catch"); })
                 .Fallback((Func<int>)(() => throw mixed))
                 .CatchCancellation(ex => { order.Add("cancel"); })
@@ -241,6 +251,7 @@ namespace TryExecuteTests.Tests.Fluent
                 .Execute();
 
             AssertRegularFailure(result, mixed, order);
+            Assert.AreSame(tryFailure, result.OriginalException);
         }
 
         [TestMethod]
@@ -646,6 +657,7 @@ namespace TryExecuteTests.Tests.Fluent
                 Assert.AreSame(thrown, instance);
 
             AssertCanceledResult(result, thrown);
+            Assert.IsNull(result.OriginalException);
         }
 
         [TestMethod]
@@ -679,6 +691,7 @@ namespace TryExecuteTests.Tests.Fluent
                 Assert.AreSame(thrown, instance);
 
             AssertCanceledResult(result, thrown);
+            Assert.IsNull(result.OriginalException);
         }
 
         [TestMethod]
@@ -1223,6 +1236,7 @@ namespace TryExecuteTests.Tests.Fluent
             Assert.IsTrue(result.Succeeded);
             Assert.AreEqual(42, result.Value);
             Assert.IsNull(result.Exception);
+            Assert.IsNull(result.OriginalException);
             Assert.IsFalse(result.IsCanceled);
         }
 
@@ -1242,6 +1256,7 @@ namespace TryExecuteTests.Tests.Fluent
             Assert.IsTrue(result.Succeeded);
             Assert.AreEqual(42, result.Value);
             Assert.IsNull(result.Exception);
+            Assert.IsNull(result.OriginalException);
             Assert.IsFalse(result.IsCanceled);
         }
 
@@ -1251,6 +1266,7 @@ namespace TryExecuteTests.Tests.Fluent
             var result = TryResult<int>.FromValue(5);
 
             Assert.IsTrue(result.Succeeded);
+            Assert.IsNull(result.OriginalException);
             Assert.IsFalse(result.IsCanceled);
         }
 
@@ -1269,6 +1285,7 @@ namespace TryExecuteTests.Tests.Fluent
             var result = TryResult<int>.FromException(new InvalidOperationException("Boom"));
 
             Assert.IsFalse(result.Succeeded);
+            Assert.IsNull(result.OriginalException);
             Assert.IsFalse(result.IsCanceled);
         }
 
