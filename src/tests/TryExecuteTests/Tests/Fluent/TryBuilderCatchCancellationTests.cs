@@ -555,6 +555,192 @@ namespace TryExecuteTests.Tests.Fluent
         }
 
         [TestMethod]
+        public async Task ExecuteAsync_CatchCancellation_ShouldRetryOnThrowsAllCancellationAggregate_HandledAsCancellation_Test()
+        {
+            var oce = new OperationCanceledException("should-retry-cancelled");
+            var firstFailure = new InvalidOperationException("first-attempt");
+            var attempts = 0;
+            var order = new List<string>();
+            var received = new List<OperationCanceledException>();
+
+            var options = CreateZeroDelayRetryOptions(3, null);
+            options.ShouldRetryOn = failure => throw new AggregateException(oce);
+
+            var result = await TryBuilder.Do<int>(async () =>
+                {
+                    attempts++;
+                    await Task.Yield();
+
+                    throw firstFailure;
+                })
+                .Retry(options)
+                .Catch<Exception>(ex => { order.Add("catch"); })
+                .Fallback(() =>
+                {
+                    order.Add("fallback");
+
+                    return 1;
+                })
+                .CatchCancellation(ex =>
+                {
+                    order.Add("cancel");
+                    received.Add(ex);
+                })
+                .Finally(() => { order.Add("finally"); })
+                .ExecuteAsync();
+
+            Assert.AreEqual(1, attempts);
+            AssertHandledAsCancellation(result, oce, order, received);
+            Assert.AreSame(firstFailure, result.OriginalException);
+        }
+
+        [TestMethod]
+        public void Execute_CatchCancellation_ShouldRetryOnThrowsAllCancellationAggregate_HandledAsCancellation_Test()
+        {
+            var oce = new OperationCanceledException("should-retry-cancelled");
+            var firstFailure = new InvalidOperationException("first-attempt");
+            var attempts = 0;
+            var order = new List<string>();
+            var received = new List<OperationCanceledException>();
+
+            var options = CreateZeroDelayRetryOptions(3, null);
+            options.ShouldRetryOn = failure => throw new AggregateException(oce);
+
+            var result = TryBuilder.Do((Func<int>)(() =>
+                {
+                    attempts++;
+
+                    throw firstFailure;
+                }))
+                .Retry(options)
+                .Catch<Exception>(ex => { order.Add("catch"); })
+                .Fallback(() =>
+                {
+                    order.Add("fallback");
+
+                    return 1;
+                })
+                .CatchCancellation(ex =>
+                {
+                    order.Add("cancel");
+                    received.Add(ex);
+                })
+                .Finally(() => { order.Add("finally"); })
+                .Execute();
+
+            Assert.AreEqual(1, attempts);
+            AssertHandledAsCancellation(result, oce, order, received);
+            Assert.AreSame(firstFailure, result.OriginalException);
+        }
+
+        [TestMethod]
+        public async Task ExecuteAsync_CatchCancellation_ExponentialJitterRandomProviderThrowsAllCancellationAggregate_HandledAsCancellation_Test()
+        {
+            var oce = new OperationCanceledException("random-provider-cancelled");
+            var firstFailure = new InvalidOperationException("first-attempt");
+            var attempts = 0;
+            var shouldRetryCalls = 0;
+            var order = new List<string>();
+            var received = new List<OperationCanceledException>();
+
+            var options = new TryRetryOptions
+            {
+                MaxAttempts = 3,
+                Strategy = TryRetryBackoffStrategy.Exponential,
+                BaseDelay = TimeSpan.Zero,
+                UseJitter = true,
+                ShouldRetryOn = failure =>
+                {
+                    shouldRetryCalls++;
+
+                    return true;
+                },
+                RandomProvider = () => throw new AggregateException(oce)
+            };
+
+            var result = await TryBuilder.Do<int>(async () =>
+                {
+                    attempts++;
+                    await Task.Yield();
+
+                    throw firstFailure;
+                })
+                .Retry(options)
+                .Catch<Exception>(ex => { order.Add("catch"); })
+                .Fallback(() =>
+                {
+                    order.Add("fallback");
+
+                    return 1;
+                })
+                .CatchCancellation(ex =>
+                {
+                    order.Add("cancel");
+                    received.Add(ex);
+                })
+                .Finally(() => { order.Add("finally"); })
+                .ExecuteAsync();
+
+            Assert.AreEqual(1, attempts);
+            Assert.AreEqual(1, shouldRetryCalls);
+            AssertHandledAsCancellation(result, oce, order, received);
+            Assert.AreSame(firstFailure, result.OriginalException);
+        }
+
+        [TestMethod]
+        public void Execute_CatchCancellation_FixedJitterRandomProviderThrowsAllCancellationAggregate_HandledAsCancellation_Test()
+        {
+            var oce = new OperationCanceledException("random-provider-cancelled");
+            var firstFailure = new InvalidOperationException("first-attempt");
+            var attempts = 0;
+            var shouldRetryCalls = 0;
+            var order = new List<string>();
+            var received = new List<OperationCanceledException>();
+
+            var options = new TryRetryOptions
+            {
+                MaxAttempts = 3,
+                Strategy = TryRetryBackoffStrategy.Fixed,
+                BaseDelay = TimeSpan.Zero,
+                UseJitter = true,
+                ShouldRetryOn = failure =>
+                {
+                    shouldRetryCalls++;
+
+                    return true;
+                },
+                RandomProvider = () => throw new AggregateException(oce)
+            };
+
+            var result = TryBuilder.Do((Func<int>)(() =>
+                {
+                    attempts++;
+
+                    throw firstFailure;
+                }))
+                .Retry(options)
+                .Catch<Exception>(ex => { order.Add("catch"); })
+                .Fallback(() =>
+                {
+                    order.Add("fallback");
+
+                    return 1;
+                })
+                .CatchCancellation(ex =>
+                {
+                    order.Add("cancel");
+                    received.Add(ex);
+                })
+                .Finally(() => { order.Add("finally"); })
+                .Execute();
+
+            Assert.AreEqual(1, attempts);
+            Assert.AreEqual(1, shouldRetryCalls);
+            AssertHandledAsCancellation(result, oce, order, received);
+            Assert.AreSame(firstFailure, result.OriginalException);
+        }
+
+        [TestMethod]
         public async Task ExecuteAsync_CatchCancellation_AggregateOfOceFromHelper_RepresentativeKeepsOriginalStackTrace_Test()
         {
             OperationCanceledException captured = null;
@@ -670,23 +856,42 @@ namespace TryExecuteTests.Tests.Fluent
             var result = TryBuilder.Do((Func<int>)(() => throw thrown))
                 .CatchCancellation(ex =>
                 {
-                    order.Add("first");
+                    order.Add("first-start");
                     instances.Add(ex);
+                    order.Add("first-end");
+                })
+                .CatchCancellation(async ex =>
+                {
+                    order.Add("second-start");
+                    await Task.Yield();
+                    instances.Add(ex);
+                    order.Add("second-end");
                 })
                 .CatchCancellation((ex, token) =>
                 {
-                    order.Add("second");
+                    order.Add("third-start");
                     instances.Add(ex);
+                    order.Add("third-end");
                 })
-                .CatchCancellation(ex =>
+                .CatchCancellation(async (ex, token) =>
                 {
-                    order.Add("third");
+                    order.Add("fourth-start");
+                    await Task.Delay(20);
                     instances.Add(ex);
+                    order.Add("fourth-end");
                 })
                 .Execute();
 
-            CollectionAssert.AreEqual(new[] { "first", "second", "third" }, order);
-            Assert.AreEqual(3, instances.Count);
+            CollectionAssert.AreEqual(
+                new[]
+                {
+                    "first-start", "first-end",
+                    "second-start", "second-end",
+                    "third-start", "third-end",
+                    "fourth-start", "fourth-end"
+                },
+                order);
+            Assert.AreEqual(4, instances.Count);
             foreach (var instance in instances)
                 Assert.AreSame(thrown, instance);
 
@@ -1406,6 +1611,32 @@ namespace TryExecuteTests.Tests.Fluent
         }
 
         [TestMethod]
+        public void CatchCancellation_Sync_NullGenericFuncTaskHandler_ThrowsArgumentNullException_Test()
+        {
+            var builder = TryBuilder.Do((Func<int>)(() => 1));
+
+            var exception = Assert.ThrowsException<ArgumentNullException>(() =>
+            {
+                builder.CatchCancellation((Func<OperationCanceledException, Task>)null);
+            });
+
+            Assert.AreEqual("handler", exception.ParamName);
+        }
+
+        [TestMethod]
+        public void CatchCancellation_Sync_NullGenericFuncTokenTaskHandler_ThrowsArgumentNullException_Test()
+        {
+            var builder = TryBuilder.Do((Func<int>)(() => 1));
+
+            var exception = Assert.ThrowsException<ArgumentNullException>(() =>
+            {
+                builder.CatchCancellation((Func<OperationCanceledException, CancellationToken, Task>)null);
+            });
+
+            Assert.AreEqual("handler", exception.ParamName);
+        }
+
+        [TestMethod]
         public void CatchCancellation_NonGenericSync_NullActionHandler_ThrowsArgumentNullException_Test()
         {
             var builder = TryBuilder.Do((Action)(() => { }));
@@ -1440,6 +1671,8 @@ namespace TryExecuteTests.Tests.Fluent
 
             Assert.AreSame(builder, builder.CatchCancellation(ex => { }));
             Assert.AreSame(builder, builder.CatchCancellation((ex, token) => { }));
+            Assert.AreSame(builder, builder.CatchCancellation(async ex => await Task.Yield()));
+            Assert.AreSame(builder, builder.CatchCancellation((ex, token) => Task.CompletedTask));
         }
 
         [TestMethod]

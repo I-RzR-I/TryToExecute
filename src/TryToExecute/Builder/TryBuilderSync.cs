@@ -18,7 +18,6 @@
 
 using System;
 using System.Collections.Generic;
-using System.ComponentModel;
 using System.Threading;
 using System.Threading.Tasks;
 using TryToExecute.Builder.Internal;
@@ -46,14 +45,6 @@ namespace TryToExecute.Builder
         ///     (Immutable) the cancellation handlers, in registration order.
         /// </summary>
         private readonly IList<Action<OperationCanceledException>> _cancellationHandlers = new List<Action<OperationCanceledException>>();
-
-        /// <summary>
-        ///     (Immutable) the message of the compile-time guard, and of the registration check, against
-        ///     asynchronous cancellation handlers.
-        /// </summary>
-        private const string AsyncHandlerNotSupportedMessage =
-            "Asynchronous cancellation handlers are not supported on the synchronous builder (they would run as async void). " +
-            "Use TryBuilder.Do(async ...) and TryBuilderAsync<T>.CatchCancellation instead.";
 
         /// <summary>
         ///     The fallback synchronize.
@@ -91,6 +82,30 @@ namespace TryToExecute.Builder
         ///     Catches the given handler (Exception catch handler).
         /// </summary>
         /// <typeparam name="TException">Type of the exception.</typeparam>
+        /// <remarks>
+        ///     <para>
+        ///         Handlers are tried in the order they were registered, and a handler for a base type also
+        ///         catches derived types. Only the first match runs, so register specific types first.
+        ///     </para>
+        ///     <para>
+        ///         A <c>Catch</c> handler, even <c>Catch&lt;Exception&gt;</c>, never runs for an
+        ///         <see cref="OperationCanceledException"/>; use <c>CatchCancellation</c> for that. Without
+        ///         <c>CatchCancellation</c>, an <see cref="AggregateException"/> made only of cancellations is not an
+        ///         <see cref="OperationCanceledException"/> and does reach <c>Catch</c>.
+        ///     </para>
+        ///     <para>
+        ///         If a handler throws, that exception propagates out of <c>Execute</c>/<c>ExecuteAsync</c>;
+        ///         <c>Fallback</c> does not run and the <c>Finally</c> blocks still run.
+        ///     </para>
+        ///     <para>
+        ///         An <c>async</c> lambda or an <c>async void</c> method passed to <c>Catch</c> runs as
+        ///         <c>async void</c>: it is not awaited, so <c>Execute</c> can return, and the <c>Finally</c>
+        ///         blocks can run, before it finishes, and an exception it throws is not observed by the builder
+        ///         and can crash the process. Use <see cref="CatchAsync{TException}(Func{TException, Task})"/>
+        ///         for a handler that awaits. A handler that returns a <c>ValueTask</c> is not awaited either;
+        ///         call <c>AsTask()</c> and use <c>CatchAsync</c>.
+        ///     </para>
+        /// </remarks>
         /// <param name="handler">The handler.</param>
         /// <returns>
         ///     A TryBuilderSync&lt;T&gt;
@@ -115,6 +130,32 @@ namespace TryToExecute.Builder
         ///     Catches the given handler (Exception catch handler).
         /// </summary>
         /// <typeparam name="TException">Type of the exception.</typeparam>
+        /// <remarks>
+        ///     <para>
+        ///         Handlers are tried in the order they were registered, and a handler for a base type also
+        ///         catches derived types. Only the first match runs, so register specific types first.
+        ///     </para>
+        ///     <para>
+        ///         A <c>Catch</c> handler, even <c>Catch&lt;Exception&gt;</c>, never runs for an
+        ///         <see cref="OperationCanceledException"/>; use <c>CatchCancellation</c> for that. Without
+        ///         <c>CatchCancellation</c>, an <see cref="AggregateException"/> made only of cancellations is not an
+        ///         <see cref="OperationCanceledException"/> and does reach <c>Catch</c>.
+        ///     </para>
+        ///     <para>
+        ///         If a handler throws, that exception propagates out of <c>Execute</c>/<c>ExecuteAsync</c>;
+        ///         <c>Fallback</c> does not run and the <c>Finally</c> blocks still run.
+        ///     </para>
+        ///     <para>
+        ///         An <c>async</c> lambda or an <c>async void</c> method passed to <c>Catch</c> runs as
+        ///         <c>async void</c>: it is not awaited, so <c>Execute</c> can return, and the <c>Finally</c>
+        ///         blocks can run, before it finishes, and an exception it throws is not observed by the builder
+        ///         and can crash the process. Such a handler can still be using the token after <c>Execute</c>
+        ///         returns; do not dispose its <see cref="CancellationTokenSource"/> while the handler may be
+        ///         running. Use <see cref="CatchAsync{TException}(Func{TException, CancellationToken, Task})"/>
+        ///         for a handler that awaits. A handler that returns a <c>ValueTask</c> is not awaited either;
+        ///         call <c>AsTask()</c> and use <c>CatchAsync</c>.
+        ///     </para>
+        /// </remarks>
         /// <param name="handler">The handler.</param>
         /// <returns>
         ///     A TryBuilderSync&lt;T&gt;
@@ -136,6 +177,105 @@ namespace TryToExecute.Builder
         }
 
         /// <summary>
+        ///     Catches the given exception type with an asynchronous handler; <see cref="Execute"/> waits for
+        ///     the handler to finish.
+        /// </summary>
+        /// <typeparam name="TException">Type of the exception.</typeparam>
+        /// <remarks>
+        ///     <para>
+        ///         <c>Catch</c> and <c>CatchAsync</c> handlers share one list: they are tried in the order they
+        ///         were registered, and a handler for a base type also catches derived types. Only the first
+        ///         match runs, so register specific types first.
+        ///     </para>
+        ///     <para>
+        ///         A <c>CatchAsync</c> handler, even <c>CatchAsync&lt;Exception&gt;</c>, never runs for an
+        ///         <see cref="OperationCanceledException"/>; use <c>CatchCancellation</c> for that. Without
+        ///         <c>CatchCancellation</c>, an <see cref="AggregateException"/> made only of cancellations is not an
+        ///         <see cref="OperationCanceledException"/> and does reach <c>CatchAsync</c>.
+        ///     </para>
+        ///     <para>
+        ///         If a handler throws, that exception propagates out of <c>Execute</c>; <c>Fallback</c> does not
+        ///         run and the <c>Finally</c> blocks still run.
+        ///     </para>
+        ///     <para>
+        ///         The handler starts on the thread that calls <c>Execute</c>, with no
+        ///         <see cref="SynchronizationContext"/>, so code after an <c>await</c> continues on a thread-pool
+        ///         thread and does not deadlock a UI or ASP.NET request thread, unless <c>Execute</c> runs inside
+        ///         a task on a custom <see cref="TaskScheduler"/>. <c>Execute</c> blocks until the returned
+        ///         <see cref="Task"/> completes, so the handler finishes before <c>Fallback</c>, the
+        ///         <c>Finally</c> blocks and the result. If that task never completes, <c>Execute</c> never
+        ///         returns and the <c>Finally</c> blocks never run, so limit any wait inside the handler with a
+        ///         timeout token rather than <see cref="CancellationToken.None"/>. An exception it throws comes
+        ///         out of <c>Execute</c>
+        ///         unchanged; a task that is canceled without an exception surfaces as a
+        ///         <see cref="TaskCanceledException"/>. A null <see cref="Task"/> raises
+        ///         <see cref="InvalidOperationException"/>.
+        ///     </para>
+        ///     <para>
+        ///         Values an <c>async</c> handler sets in an <c>AsyncLocal&lt;T&gt;</c> are not visible to
+        ///         <c>Finally</c> or to the caller. This blocks the calling thread while the handler awaits; for
+        ///         I/O-heavy handlers prefer <c>TryBuilder.Do(async ...)</c> with <c>ExecuteAsync</c>.
+        ///     </para>
+        /// </remarks>
+        /// <exception cref="ArgumentNullException">
+        ///     Thrown when <paramref name="handler"/> is null.
+        /// </exception>
+        /// <param name="handler">The handler.</param>
+        /// <returns>
+        ///     A TryBuilderSync&lt;T&gt;
+        /// </returns>
+        public TryBuilderSync<T> CatchAsync<TException>(Func<TException, Task> handler)
+            where TException : Exception
+        {
+            if (handler.IsNull())
+                handler.ThrowIfArgNull(nameof(handler));
+
+            BaseCatchHandlers.Add(new ExceptionHandler(typeof(TException), ex =>
+            {
+                HandlerTasks.RunAndWait(() => handler((TException)ex));
+
+                return Task.FromResult<object>(null);
+            }));
+
+            return this;
+        }
+
+        /// <summary>
+        ///     Catches the given exception type with an asynchronous handler; <see cref="Execute"/> waits for
+        ///     the handler to finish. The handler also receives the token passed to <c>Do</c>
+        ///     (<see cref="CancellationToken.None"/> when none was passed).
+        /// </summary>
+        /// <typeparam name="TException">Type of the exception.</typeparam>
+        /// <remarks>
+        ///     See <see cref="CatchAsync{TException}(Func{TException, Task})"/>. The token may already be
+        ///     canceled when the handler runs: do not pass it to logging or cleanup I/O (use
+        ///     <see cref="CancellationToken.None"/> or a fresh token), or that call's
+        ///     <see cref="OperationCanceledException"/> comes out of <c>Execute</c>.
+        /// </remarks>
+        /// <exception cref="ArgumentNullException">
+        ///     Thrown when <paramref name="handler"/> is null.
+        /// </exception>
+        /// <param name="handler">The handler.</param>
+        /// <returns>
+        ///     A TryBuilderSync&lt;T&gt;
+        /// </returns>
+        public TryBuilderSync<T> CatchAsync<TException>(Func<TException, CancellationToken, Task> handler)
+            where TException : Exception
+        {
+            if (handler.IsNull())
+                handler.ThrowIfArgNull(nameof(handler));
+
+            BaseCatchHandlers.Add(new ExceptionHandler(typeof(TException), ex =>
+            {
+                HandlerTasks.RunAndWait(() => handler((TException)ex, BaseCancellationToken));
+
+                return Task.FromResult<object>(null);
+            }));
+
+            return this;
+        }
+
+        /// <summary>
         ///     Opts in to handling <see cref="OperationCanceledException"/> (including
         ///     <see cref="TaskCanceledException"/>) raised by the try block, the retry policy around it or
         ///     <c>Fallback</c> (including an <see cref="AggregateException"/> made only of cancellations):
@@ -145,17 +285,15 @@ namespace TryToExecute.Builder
         /// <remarks>
         ///     Limitations:
         ///     <list type="bullet">
-        ///         <item><description>Covers the try block, the retry policy around it and <c>Fallback</c>.</description></item>
+        ///         <item><description>Covers the try block, the retry policy around it (including a cancellation, or an <see cref="AggregateException"/> made only of cancellations, thrown by its <c>ShouldRetryOn</c> or <c>RandomProvider</c> callback) and <c>Fallback</c>.</description></item>
         ///         <item><description>An <see cref="OperationCanceledException"/> (or an <see cref="AggregateException"/> of cancellations) thrown from a <c>Catch</c> handler still propagates unchanged.</description></item>
         ///         <item><description>When the try block is cancelled, <c>Fallback</c> is not run; <c>Finally</c> blocks still run, after the cancellation handlers.</description></item>
         ///         <item><description>When the cancellation comes from <c>Fallback</c>, the matching <c>Catch</c> handler has already run with the original failure, but only if one matched it; the failure that triggered <c>Fallback</c> is in <see cref="TryResult{T}.OriginalException"/>.</description></item>
         ///         <item><description>An <see cref="AggregateException"/> that, once flattened, is non-empty and contains only cancellations is unwrapped to its first inner cancellation after flattening, which is then handled like a direct cancellation and is not retried; the other cancellations in the aggregate are not in the result. A mixed or empty aggregate is not unwrapped and follows the regular failure path.</description></item>
         ///         <item><description>Handlers run in registration order; an exception thrown by a handler propagates and stops later handlers.</description></item>
         ///         <item><description>Configure the builder before calling <see cref="Execute"/>: it is not thread-safe, and registering handlers while the builder is executing is not supported, and its effect is unspecified.</description></item>
-        ///         <item><description>If cancellation happens during a retry backoff, <see cref="TryResult{T}.Exception"/> is the cancellation and <see cref="TryResult{T}.OriginalException"/> is the most recent failure the try block threw before it, or null when there was none.</description></item>
-        ///         <item><description>Handlers must be synchronous: <c>async</c> lambdas are a compile error, except an expression-bodied <c>async ex =&gt; throw ...</c>, which, like an <c>async void</c> method, is rejected with <see cref="NotSupportedException"/> at registration; use <c>TryBuilderAsync&lt;T&gt;</c> for asynchronous handlers. The registration check is
-        ///         best-effort: a synchronous handler that calls an <c>async void</c> method, or a delegate
-        ///         created from another delegate, is not detected.</description></item>
+        ///         <item><description>If the cancellation comes from the retry policy (its token check before an attempt, its wait between attempts, or its <c>ShouldRetryOn</c> or <c>RandomProvider</c> callback), <see cref="TryResult{T}.Exception"/> is the cancellation and <see cref="TryResult{T}.OriginalException"/> is the most recent failure the try block threw before it, or null when there was none.</description></item>
+        ///         <item><description>A handler that returns a <see cref="Task"/> (an <c>async</c> lambda or a <see cref="Task"/>-returning method) binds to the generic overload: it starts on the calling thread with no <see cref="SynchronizationContext"/>, and <see cref="Execute"/> waits for it before the next handler, the <c>Finally</c> blocks and the result. An <c>async void</c> method passed by name binds to this overload and is not awaited: an exception it throws is not observed and can crash the process; pass a <see cref="Task"/>-returning method instead.</description></item>
         ///     </list>
         ///     Always branch on <see cref="TryResult{T}.IsCanceled"/> or <see cref="TryResult{T}.Succeeded"/>
         ///     before doing further side-effecting work: the handler may write a response or log, but a
@@ -163,12 +301,16 @@ namespace TryToExecute.Builder
         ///     A lambda that only throws (for example <c>ex =&gt; throw ...</c> or
         ///     <c>(ex, ct) =&gt; throw ...</c>) binds to the <see cref="Action{T}"/> overloads; no cast is
         ///     needed.
+        ///     A lambda that returns a value other than a <see cref="Task"/> (for example
+        ///     <c>ex =&gt; sb.Append(...)</c>) needs C# 7.3 or later; on older compilers use a block body.
+        ///     A handler that returns a <c>ValueTask</c> binds to this overload and is not awaited; call
+        ///     <c>AsTask()</c> so the Task-returning overload is used.
+        ///     A cancellation handler cannot supply a value: the result's <see cref="TryResult{T}.Value"/> is
+        ///     <c>default</c>; to return a replacement value, check the result after <see cref="Execute"/>
+        ///     and return your own value.
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         ///     Thrown when <paramref name="handler"/> is null.
-        /// </exception>
-        /// <exception cref="NotSupportedException">
-        ///     Thrown when <paramref name="handler"/> is an <c>async void</c> method.
         /// </exception>
         /// <param name="handler">The handler.</param>
         /// <returns>
@@ -178,9 +320,6 @@ namespace TryToExecute.Builder
         {
             if (handler.IsNull())
                 handler.ThrowIfArgNull(nameof(handler));
-
-            if (handler.IsAsyncMethod())
-                throw new NotSupportedException(AsyncHandlerNotSupportedMessage);
 
             _cancellationHandlers.Add(handler);
 
@@ -196,15 +335,11 @@ namespace TryToExecute.Builder
         ///     limitations. The token is usually already cancelled when the handler runs: do not pass it
         ///     to cleanup or response I/O (use <see cref="CancellationToken.None"/> or a fresh timeout
         ///     token), or the handler's own <see cref="OperationCanceledException"/> will propagate.
-        ///     An <c>async void</c> handler is rejected with <see cref="NotSupportedException"/> at
-        ///     registration; the check is best-effort: a synchronous handler that calls an
-        ///     <c>async void</c> method, or a delegate created from another delegate, is not detected.
+        ///     An <c>async void</c> method passed by name binds here and is not awaited; pass a
+        ///     <see cref="Task"/>-returning method so the generic overload is used.
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         ///     Thrown when <paramref name="handler"/> is null.
-        /// </exception>
-        /// <exception cref="NotSupportedException">
-        ///     Thrown when <paramref name="handler"/> is an <c>async void</c> method.
         /// </exception>
         /// <param name="handler">The handler.</param>
         /// <returns>
@@ -215,47 +350,84 @@ namespace TryToExecute.Builder
             if (handler.IsNull())
                 handler.ThrowIfArgNull(nameof(handler));
 
-            if (handler.IsAsyncMethod())
-                throw new NotSupportedException(AsyncHandlerNotSupportedMessage);
-
             _cancellationHandlers.Add(ex => handler(ex, BaseCancellationToken));
 
             return this;
         }
 
         /// <summary>
-        ///     Compile-time guard: asynchronous cancellation handlers are not supported on the
-        ///     synchronous builder. Using this overload is a compile error. It is generic so that a lambda
-        ///     that only throws binds to the <see cref="Action{T}"/> overload instead.
+        ///     Opts in to handling cancellation with an asynchronous handler; <see cref="Execute"/> waits for
+        ///     it. It is generic only so that the compiler picks it for <c>async</c> lambdas and
+        ///     <see cref="Task"/>-returning methods and keeps other lambdas on the <see cref="Action{T}"/>
+        ///     overload.
         /// </summary>
-        /// <typeparam name="TTask">The task type returned by the rejected handler.</typeparam>
-        /// <exception cref="NotSupportedException">Always thrown.</exception>
+        /// <typeparam name="TTask">The task type the handler returns.</typeparam>
+        /// <remarks>
+        ///     See <see cref="CatchCancellation(Action{OperationCanceledException})"/> for the limitations.
+        ///     The handler starts on the thread that calls <c>Execute</c>, with no
+        ///     <see cref="SynchronizationContext"/>, so code after an <c>await</c> continues on a thread-pool
+        ///     thread and does not deadlock a UI or ASP.NET request thread, unless <c>Execute</c> runs inside
+        ///     a task on a custom <see cref="TaskScheduler"/>. <c>Execute</c> blocks until the returned
+        ///     <see cref="Task"/> completes, so the handler finishes before the next handler, the
+        ///     <c>Finally</c> blocks and the result. If that task never completes, <c>Execute</c> never
+        ///     returns and the <c>Finally</c> blocks never run, so limit any wait inside the handler with a
+        ///     timeout token rather than <see cref="CancellationToken.None"/>. An exception it throws comes
+        ///     out of <c>Execute</c>
+        ///     unchanged; a task that is canceled without an exception surfaces as a
+        ///     <see cref="TaskCanceledException"/>. A null <see cref="Task"/> raises
+        ///     <see cref="InvalidOperationException"/>.
+        ///     Values an <c>async</c> handler sets in an <c>AsyncLocal&lt;T&gt;</c> are not visible to
+        ///     <c>Finally</c> or to the caller.
+        /// </remarks>
+        /// <exception cref="ArgumentNullException">
+        ///     Thrown when <paramref name="handler"/> is null.
+        /// </exception>
         /// <param name="handler">The handler.</param>
         /// <returns>
-        ///     Never returns.
+        ///     A TryBuilderSync&lt;T&gt;
         /// </returns>
-        [Obsolete(AsyncHandlerNotSupportedMessage, true)]
-        [EditorBrowsable(EditorBrowsableState.Never)]
         public TryBuilderSync<T> CatchCancellation<TTask>(Func<OperationCanceledException, TTask> handler)
             where TTask : Task
-            => throw new NotSupportedException(AsyncHandlerNotSupportedMessage);
+        {
+            if (handler.IsNull())
+                handler.ThrowIfArgNull(nameof(handler));
+
+            _cancellationHandlers.Add(ex => HandlerTasks.RunAndWait(() => handler(ex)));
+
+            return this;
+        }
 
         /// <summary>
-        ///     Compile-time guard: asynchronous cancellation handlers with a token are not supported on
-        ///     the synchronous builder. Using this overload is a compile error. It is generic so that a
-        ///     lambda that only throws binds to the <see cref="Action{T1, T2}"/> overload instead.
+        ///     Opts in to handling cancellation with an asynchronous handler; <see cref="Execute"/> waits for
+        ///     it. The handler also receives the token passed to <c>Do</c>
+        ///     (<see cref="CancellationToken.None"/> when none was passed). It is generic only so that the
+        ///     compiler picks it for <c>async</c> lambdas and <see cref="Task"/>-returning methods and keeps
+        ///     other lambdas on the <see cref="Action{T1, T2}"/> overload.
         /// </summary>
-        /// <typeparam name="TTask">The task type returned by the rejected handler.</typeparam>
-        /// <exception cref="NotSupportedException">Always thrown.</exception>
+        /// <typeparam name="TTask">The task type the handler returns.</typeparam>
+        /// <remarks>
+        ///     See <see cref="CatchCancellation{TTask}(Func{OperationCanceledException, TTask})"/>. The token
+        ///     is usually already cancelled when the handler runs: do not pass it to cleanup or response I/O
+        ///     (use <see cref="CancellationToken.None"/> or a fresh timeout token), or the handler's own
+        ///     <see cref="OperationCanceledException"/> will propagate.
+        /// </remarks>
+        /// <exception cref="ArgumentNullException">
+        ///     Thrown when <paramref name="handler"/> is null.
+        /// </exception>
         /// <param name="handler">The handler.</param>
         /// <returns>
-        ///     Never returns.
+        ///     A TryBuilderSync&lt;T&gt;
         /// </returns>
-        [Obsolete(AsyncHandlerNotSupportedMessage, true)]
-        [EditorBrowsable(EditorBrowsableState.Never)]
         public TryBuilderSync<T> CatchCancellation<TTask>(Func<OperationCanceledException, CancellationToken, TTask> handler)
             where TTask : Task
-            => throw new NotSupportedException(AsyncHandlerNotSupportedMessage);
+        {
+            if (handler.IsNull())
+                handler.ThrowIfArgNull(nameof(handler));
+
+            _cancellationHandlers.Add(ex => HandlerTasks.RunAndWait(() => handler(ex, BaseCancellationToken)));
+
+            return this;
+        }
 
         /// <summary>
         ///     The final execution function (in the finally block).
@@ -277,6 +449,11 @@ namespace TryToExecute.Builder
         /// <summary>
         ///     The final execution function (in the finally block).
         /// </summary>
+        /// <remarks>
+        ///     After a cancellation the token is usually already canceled, so do not pass it to cleanup I/O
+        ///     (use <see cref="CancellationToken.None"/> or a fresh token); an exception thrown in <c>Finally</c>
+        ///     is swallowed.
+        /// </remarks>
         /// <param name="finallyBlock">The finally block.</param>
         /// <returns>
         ///     A TryBuilderSync&lt;T&gt;
@@ -294,6 +471,11 @@ namespace TryToExecute.Builder
         /// <summary>
         ///     The retry execute function policy.
         /// </summary>
+        /// <remarks>
+        ///     The token passed to <c>Do</c> is checked before each attempt and cancels the wait between
+        ///     attempts. An <see cref="OperationCanceledException"/> is never retried: it ends the retry and is
+        ///     handled like any other cancellation (rethrown, or turned into a result by <c>CatchCancellation</c>).
+        /// </remarks>
         /// <param name="policy">The policy.</param>
         /// <returns>
         ///     A TryBuilderSync&lt;T&gt;
@@ -310,6 +492,11 @@ namespace TryToExecute.Builder
         /// <summary>
         ///     The retry execute function option.
         /// </summary>
+        /// <remarks>
+        ///     The token passed to <c>Do</c> is checked before each attempt and cancels the wait between
+        ///     attempts. An <see cref="OperationCanceledException"/> is never retried: it ends the retry and is
+        ///     handled like any other cancellation (rethrown, or turned into a result by <c>CatchCancellation</c>).
+        /// </remarks>
         /// <param name="options">Options for controlling the operation.</param>
         /// <returns>
         ///     A TryBuilderSync&lt;T&gt;
@@ -328,6 +515,9 @@ namespace TryToExecute.Builder
         ///     The fallback execute function.
         /// </summary>
         /// <remarks>
+        ///     When <c>Fallback</c> returns a value, the result succeeds and both <see cref="TryResult{T}.Exception"/>
+        ///     and <see cref="TryResult{T}.OriginalException"/> are null; log the failure in a <c>Catch</c> handler
+        ///     if you need it.
         ///     If <c>Fallback</c> throws, <see cref="TryResult{T}.Exception"/> is the exception it threw and
         ///     <see cref="TryResult{T}.OriginalException"/> is the exception that triggered <c>Fallback</c>
         ///     (null when <c>Fallback</c> rethrows that same instance). A cancellation thrown by
@@ -355,6 +545,9 @@ namespace TryToExecute.Builder
         ///     The fallback execute function with the given token.
         /// </summary>
         /// <remarks>
+        ///     When <c>Fallback</c> returns a value, the result succeeds and both <see cref="TryResult{T}.Exception"/>
+        ///     and <see cref="TryResult{T}.OriginalException"/> are null; log the failure in a <c>Catch</c> handler
+        ///     if you need it.
         ///     If <c>Fallback</c> throws, <see cref="TryResult{T}.Exception"/> is the exception it threw and
         ///     <see cref="TryResult{T}.OriginalException"/> is the exception that triggered <c>Fallback</c>
         ///     (null when <c>Fallback</c> rethrows that same instance). A cancellation thrown by
@@ -381,6 +574,19 @@ namespace TryToExecute.Builder
         /// <summary>
         ///     Execute the given flow.
         /// </summary>
+        /// <remarks>
+        ///     Without <c>CatchCancellation</c>, an <see cref="OperationCanceledException"/> from the try block or
+        ///     the retry policy is not turned into a result: <c>Catch</c> and <c>Fallback</c> are skipped, the
+        ///     <c>Finally</c> blocks still run, and the exception is rethrown.
+        ///     The builder does not check the token itself. With <c>Retry</c>, the token is checked before each
+        ///     attempt and during the wait between attempts. Without <c>Retry</c>, a token that is already canceled
+        ///     matters only if your code that receives it checks it (the try block, or a <c>Catch</c>,
+        ///     <c>Fallback</c>, <c>CatchCancellation</c> or <c>Finally</c> handler that takes it).
+        /// </remarks>
+        /// <exception cref="OperationCanceledException">
+        ///     Thrown when the try block, the retry policy or <c>Fallback</c> throws one and
+        ///     <c>CatchCancellation</c> is not registered, or when a <c>Catch</c> or cancellation handler throws one.
+        /// </exception>
         /// <returns>
         ///     A TryResult&lt;T&gt;
         /// </returns>
@@ -409,7 +615,7 @@ namespace TryToExecute.Builder
 
                 return TryResult<T>.FromValue(resultValue);
             }
-            catch (OperationCanceledException operationCanceled) when (_cancellationHandlers.Count > 0)
+            catch (Exception canceledFailure) when (_cancellationHandlers.Count > 0 && canceledFailure.TryGetCancellation(out var operationCanceled))
             {
                 HandleCancellation(operationCanceled);
 

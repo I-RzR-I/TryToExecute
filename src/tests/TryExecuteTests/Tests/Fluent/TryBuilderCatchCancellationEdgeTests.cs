@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using TryExecuteTests.Base;
 using TryToExecute.Builder;
 using TryToExecute.Enums;
 using TryToExecute.Models;
@@ -1091,55 +1092,25 @@ namespace TryExecuteTests.Tests.Fluent
         }
 
         [TestMethod]
-        public void TryBuilderSync_CatchCancellationGenericTaskGuard_IsObsoleteWithError_Test()
+        public void TryBuilderSync_CatchCancellationGenericTaskOverload_IsNotObsoleteOrHidden_Test()
         {
-            var method = FindGenericTaskGuard(typeof(TryBuilderSync<int>), false);
+            var method = FindGenericTaskOverload(typeof(TryBuilderSync<int>), false);
 
-            AssertGenericTaskGuardShape(method, false);
+            AssertGenericTaskOverloadShape(method, false);
 
-            var obsolete = (ObsoleteAttribute)Attribute.GetCustomAttribute(method, typeof(ObsoleteAttribute));
-
-            Assert.IsNotNull(obsolete);
-            Assert.IsTrue(obsolete.IsError);
+            Assert.IsNull(Attribute.GetCustomAttribute(method, typeof(ObsoleteAttribute)));
+            Assert.IsNull(Attribute.GetCustomAttribute(method, typeof(EditorBrowsableAttribute)));
         }
 
         [TestMethod]
-        public void TryBuilderSync_CatchCancellationGenericTaskGuard_IsHiddenFromEditor_Test()
+        public void TryBuilderSync_CatchCancellationGenericTokenTaskOverload_IsNotObsoleteOrHidden_Test()
         {
-            var method = FindGenericTaskGuard(typeof(TryBuilderSync<int>), false);
+            var method = FindGenericTaskOverload(typeof(TryBuilderSync<int>), true);
 
-            AssertGenericTaskGuardShape(method, false);
+            AssertGenericTaskOverloadShape(method, true);
 
-            var browsable = (EditorBrowsableAttribute)Attribute.GetCustomAttribute(method, typeof(EditorBrowsableAttribute));
-
-            Assert.IsNotNull(browsable);
-            Assert.AreEqual(EditorBrowsableState.Never, browsable.State);
-        }
-
-        [TestMethod]
-        public void TryBuilderSync_CatchCancellationGenericTokenTaskGuard_IsObsoleteWithError_Test()
-        {
-            var method = FindGenericTaskGuard(typeof(TryBuilderSync<int>), true);
-
-            AssertGenericTaskGuardShape(method, true);
-
-            var obsolete = (ObsoleteAttribute)Attribute.GetCustomAttribute(method, typeof(ObsoleteAttribute));
-
-            Assert.IsNotNull(obsolete);
-            Assert.IsTrue(obsolete.IsError);
-        }
-
-        [TestMethod]
-        public void TryBuilderSync_CatchCancellationGenericTokenTaskGuard_IsHiddenFromEditor_Test()
-        {
-            var method = FindGenericTaskGuard(typeof(TryBuilderSync<int>), true);
-
-            AssertGenericTaskGuardShape(method, true);
-
-            var browsable = (EditorBrowsableAttribute)Attribute.GetCustomAttribute(method, typeof(EditorBrowsableAttribute));
-
-            Assert.IsNotNull(browsable);
-            Assert.AreEqual(EditorBrowsableState.Never, browsable.State);
+            Assert.IsNull(Attribute.GetCustomAttribute(method, typeof(ObsoleteAttribute)));
+            Assert.IsNull(Attribute.GetCustomAttribute(method, typeof(EditorBrowsableAttribute)));
         }
 
         [TestMethod]
@@ -1159,13 +1130,30 @@ namespace TryExecuteTests.Tests.Fluent
         }
 
         [TestMethod]
-        public void TryBuilderSync_CatchCancellation_HasExactlyFourPublicOverloads_Test()
+        public void TryBuilderSync_CatchCancellation_HasTwoActionAndTwoGenericTaskOverloads_Test()
         {
             var overloads = Array.FindAll(
                 typeof(TryBuilderSync<int>).GetMethods(BindingFlags.Public | BindingFlags.Instance),
                 m => m.Name == "CatchCancellation");
+            var actionOverloads = Array.FindAll(overloads, m => !m.IsGenericMethodDefinition);
+            var genericOverloads = Array.FindAll(overloads, m => m.IsGenericMethodDefinition);
 
             Assert.AreEqual(4, overloads.Length);
+            Assert.AreEqual(2, actionOverloads.Length);
+            Assert.AreEqual(2, genericOverloads.Length);
+
+            foreach (var overload in actionOverloads)
+            {
+                var handlerType = overload.GetParameters()[0].ParameterType;
+
+                Assert.IsTrue(
+                    handlerType == typeof(Action<OperationCanceledException>)
+                    || handlerType == typeof(Action<OperationCanceledException, CancellationToken>),
+                    "every non-generic overload is expected to take an Action handler");
+            }
+
+            AssertGenericTaskOverloadShape(FindGenericTaskOverload(typeof(TryBuilderSync<int>), false), false);
+            AssertGenericTaskOverloadShape(FindGenericTaskOverload(typeof(TryBuilderSync<int>), true), true);
         }
 
         [TestMethod]
@@ -1181,12 +1169,23 @@ namespace TryExecuteTests.Tests.Fluent
         }
 
         [TestMethod]
-        public void TryBuilderAsync_CatchCancellationTaskReturningOverload_IsNotObsolete_Test()
+        public void TryBuilderAsync_CatchCancellation_HasExactlyThreePublicOverloads_NoneObsoleteOrHidden_Test()
         {
-            var method = FindCatchCancellation(typeof(TryBuilderAsync<int>), typeof(Func<OperationCanceledException, Task>));
+            var overloads = Array.FindAll(
+                typeof(TryBuilderAsync<int>).GetMethods(BindingFlags.Public | BindingFlags.Instance),
+                m => m.Name == "CatchCancellation");
 
-            Assert.IsNotNull(method);
-            Assert.IsNull(Attribute.GetCustomAttribute(method, typeof(ObsoleteAttribute)));
+            Assert.AreEqual(3, overloads.Length);
+            Assert.IsNotNull(FindCatchCancellation(typeof(TryBuilderAsync<int>), typeof(Func<OperationCanceledException, Task>)));
+            Assert.IsNotNull(FindCatchCancellation(typeof(TryBuilderAsync<int>), typeof(Func<OperationCanceledException, CancellationToken, Task>)));
+            Assert.IsNotNull(FindCatchCancellation(typeof(TryBuilderAsync<int>), typeof(Action<OperationCanceledException>)));
+
+            foreach (var overload in overloads)
+            {
+                Assert.IsFalse(overload.IsGenericMethodDefinition);
+                Assert.IsNull(Attribute.GetCustomAttribute(overload, typeof(ObsoleteAttribute)));
+                Assert.IsNull(Attribute.GetCustomAttribute(overload, typeof(EditorBrowsableAttribute)));
+            }
         }
 
         [TestMethod]
@@ -1427,6 +1426,78 @@ namespace TryExecuteTests.Tests.Fluent
             Assert.AreSame(last, result.Exception);
             Assert.IsFalse(result.IsCanceled);
             CollectionAssert.AreEqual(new List<string> { "catch-aggregate", "finally" }, log);
+        }
+
+        [TestMethod]
+        public async Task ExecuteAsync_NoCatchCancellation_ShouldRetryOnThrowsAllCancellationAggregate_CatchAndFallbackRun_Test()
+        {
+            var attempts = 0;
+            var log = new List<string>();
+            var caught = new List<Exception>();
+            var aggregate = new AggregateException(new OperationCanceledException("should-retry-cancelled"));
+
+            var options = NewRetryOptions(3, TimeSpan.Zero);
+            options.ShouldRetryOn = failure => throw aggregate;
+
+            Func<Task<int>> tryBlock = () =>
+            {
+                attempts++;
+
+                throw new InvalidOperationException("first-attempt");
+            };
+
+            var result = await TryBuilder.Do(tryBlock)
+                .Retry(options)
+                .Catch<Exception>(ex => { log.Add("catch-exception"); caught.Add(ex); })
+                .Fallback(() => { log.Add("fallback"); return 99; })
+                .Finally(() => log.Add("finally"))
+                .ExecuteAsync();
+
+            Assert.AreEqual(1, attempts);
+            Assert.IsTrue(result.Succeeded);
+            Assert.AreEqual(99, result.Value);
+            Assert.IsNull(result.Exception);
+            Assert.IsFalse(result.IsCanceled);
+            Assert.IsNull(result.OriginalException);
+            Assert.AreEqual(1, caught.Count);
+            Assert.AreSame(aggregate, caught[0]);
+            CollectionAssert.AreEqual(new List<string> { "catch-exception", "fallback", "finally" }, log);
+        }
+
+        [TestMethod]
+        public void Execute_NoCatchCancellation_ShouldRetryOnThrowsAllCancellationAggregate_CatchAndFallbackRun_Test()
+        {
+            var attempts = 0;
+            var log = new List<string>();
+            var caught = new List<Exception>();
+            var aggregate = new AggregateException(new OperationCanceledException("should-retry-cancelled"));
+
+            var options = NewRetryOptions(3, TimeSpan.Zero);
+            options.ShouldRetryOn = failure => throw aggregate;
+
+            Func<int> tryBlock = () =>
+            {
+                attempts++;
+
+                throw new InvalidOperationException("first-attempt");
+            };
+
+            var result = TryBuilder.Do(tryBlock)
+                .Retry(options)
+                .Catch<Exception>(ex => { log.Add("catch-exception"); caught.Add(ex); })
+                .Fallback(() => { log.Add("fallback"); return 99; })
+                .Finally(() => log.Add("finally"))
+                .Execute();
+
+            Assert.AreEqual(1, attempts);
+            Assert.IsTrue(result.Succeeded);
+            Assert.AreEqual(99, result.Value);
+            Assert.IsNull(result.Exception);
+            Assert.IsFalse(result.IsCanceled);
+            Assert.IsNull(result.OriginalException);
+            Assert.AreEqual(1, caught.Count);
+            Assert.AreSame(aggregate, caught[0]);
+            CollectionAssert.AreEqual(new List<string> { "catch-exception", "fallback", "finally" }, log);
         }
 
         [TestMethod]
@@ -1862,6 +1933,188 @@ namespace TryExecuteTests.Tests.Fluent
             Assert.IsTrue(result.IsCanceled);
             Assert.AreSame(shouldRetryCancellation, result.Exception);
             Assert.AreSame(firstFailure, result.OriginalException);
+            CollectionAssert.AreEqual(new List<string> { "cancel", "finally" }, log);
+        }
+
+        [TestMethod]
+        public async Task ExecuteAsync_Retry_RandomProviderThrowsCancellationAfterFailure_ResultCarriesCancellation_OriginalIsFirstFailure_Test()
+        {
+            var attempts = 0;
+            var log = new List<string>();
+            var received = new List<OperationCanceledException>();
+            var firstFailure = new InvalidOperationException("first-attempt");
+            var randomCancellation = new OperationCanceledException("random-provider-cancelled");
+
+            var options = new TryRetryOptions
+            {
+                MaxAttempts = 3,
+                BaseDelay = TimeSpan.Zero,
+                Strategy = TryRetryBackoffStrategy.Fixed,
+                UseJitter = true,
+                RandomProvider = () => throw randomCancellation
+            };
+
+            Func<Task<int>> tryBlock = () =>
+            {
+                attempts++;
+
+                throw firstFailure;
+            };
+
+            var result = await TryBuilder.Do(tryBlock)
+                .Retry(options)
+                .CatchCancellation(ex => { log.Add("cancel"); received.Add(ex); })
+                .Catch<Exception>(ex => log.Add("catch-exception"))
+                .Fallback(() => { log.Add("fallback"); return 99; })
+                .Finally(() => log.Add("finally"))
+                .ExecuteAsync();
+
+            Assert.AreEqual(1, attempts);
+            Assert.IsFalse(result.Succeeded);
+            Assert.IsTrue(result.IsCanceled);
+            Assert.AreSame(randomCancellation, result.Exception);
+            Assert.AreSame(firstFailure, result.OriginalException);
+            Assert.AreEqual(1, received.Count);
+            Assert.AreSame(randomCancellation, received[0]);
+            CollectionAssert.AreEqual(new List<string> { "cancel", "finally" }, log);
+        }
+
+        [TestMethod]
+        public void Execute_Retry_RandomProviderThrowsCancellationAfterFailure_ResultCarriesCancellation_OriginalIsFirstFailure_Test()
+        {
+            var attempts = 0;
+            var log = new List<string>();
+            var received = new List<OperationCanceledException>();
+            var firstFailure = new InvalidOperationException("first-attempt");
+            var randomCancellation = new OperationCanceledException("random-provider-cancelled");
+
+            var options = new TryRetryOptions
+            {
+                MaxAttempts = 3,
+                BaseDelay = TimeSpan.Zero,
+                Strategy = TryRetryBackoffStrategy.Fixed,
+                UseJitter = true,
+                RandomProvider = () => throw randomCancellation
+            };
+
+            Func<int> tryBlock = () =>
+            {
+                attempts++;
+
+                throw firstFailure;
+            };
+
+            var result = TryBuilder.Do(tryBlock)
+                .Retry(options)
+                .CatchCancellation(ex => { log.Add("cancel"); received.Add(ex); })
+                .Catch<Exception>(ex => log.Add("catch-exception"))
+                .Fallback(() => { log.Add("fallback"); return 99; })
+                .Finally(() => log.Add("finally"))
+                .Execute();
+
+            Assert.AreEqual(1, attempts);
+            Assert.IsFalse(result.Succeeded);
+            Assert.IsTrue(result.IsCanceled);
+            Assert.AreSame(randomCancellation, result.Exception);
+            Assert.AreSame(firstFailure, result.OriginalException);
+            Assert.AreEqual(1, received.Count);
+            Assert.AreSame(randomCancellation, received[0]);
+            CollectionAssert.AreEqual(new List<string> { "cancel", "finally" }, log);
+        }
+
+        [TestMethod]
+        public async Task ExecuteAsync_Retry_ShouldRetryOnThrowsAllCancellationAggregateOnSecondCall_ResultCarriesInnerCancellation_OriginalIsSecondFailure_Test()
+        {
+            var attempts = 0;
+            var shouldRetryCalls = 0;
+            var log = new List<string>();
+            var received = new List<OperationCanceledException>();
+            var firstFailure = new InvalidOperationException("first-attempt");
+            var secondFailure = new InvalidOperationException("second-attempt");
+            var cancellation = new OperationCanceledException("should-retry-cancelled");
+
+            var options = NewRetryOptions(3, TimeSpan.Zero);
+            options.ShouldRetryOn = failure =>
+            {
+                shouldRetryCalls++;
+
+                if (shouldRetryCalls == 1)
+                    return true;
+
+                throw new AggregateException(cancellation);
+            };
+
+            Func<Task<int>> tryBlock = () =>
+            {
+                attempts++;
+
+                throw attempts == 1 ? firstFailure : secondFailure;
+            };
+
+            var result = await TryBuilder.Do(tryBlock)
+                .Retry(options)
+                .CatchCancellation(ex => { log.Add("cancel"); received.Add(ex); })
+                .Catch<Exception>(ex => log.Add("catch-exception"))
+                .Fallback(() => { log.Add("fallback"); return 99; })
+                .Finally(() => log.Add("finally"))
+                .ExecuteAsync();
+
+            Assert.AreEqual(2, attempts);
+            Assert.AreEqual(2, shouldRetryCalls);
+            Assert.IsFalse(result.Succeeded);
+            Assert.IsTrue(result.IsCanceled);
+            Assert.AreSame(cancellation, result.Exception);
+            Assert.AreSame(secondFailure, result.OriginalException);
+            Assert.AreEqual(1, received.Count);
+            Assert.AreSame(cancellation, received[0]);
+            CollectionAssert.AreEqual(new List<string> { "cancel", "finally" }, log);
+        }
+
+        [TestMethod]
+        public void Execute_Retry_ShouldRetryOnThrowsAllCancellationAggregateOnSecondCall_ResultCarriesInnerCancellation_OriginalIsSecondFailure_Test()
+        {
+            var attempts = 0;
+            var shouldRetryCalls = 0;
+            var log = new List<string>();
+            var received = new List<OperationCanceledException>();
+            var firstFailure = new InvalidOperationException("first-attempt");
+            var secondFailure = new InvalidOperationException("second-attempt");
+            var cancellation = new OperationCanceledException("should-retry-cancelled");
+
+            var options = NewRetryOptions(3, TimeSpan.Zero);
+            options.ShouldRetryOn = failure =>
+            {
+                shouldRetryCalls++;
+
+                if (shouldRetryCalls == 1)
+                    return true;
+
+                throw new AggregateException(cancellation);
+            };
+
+            Func<int> tryBlock = () =>
+            {
+                attempts++;
+
+                throw attempts == 1 ? firstFailure : secondFailure;
+            };
+
+            var result = TryBuilder.Do(tryBlock)
+                .Retry(options)
+                .CatchCancellation(ex => { log.Add("cancel"); received.Add(ex); })
+                .Catch<Exception>(ex => log.Add("catch-exception"))
+                .Fallback(() => { log.Add("fallback"); return 99; })
+                .Finally(() => log.Add("finally"))
+                .Execute();
+
+            Assert.AreEqual(2, attempts);
+            Assert.AreEqual(2, shouldRetryCalls);
+            Assert.IsFalse(result.Succeeded);
+            Assert.IsTrue(result.IsCanceled);
+            Assert.AreSame(cancellation, result.Exception);
+            Assert.AreSame(secondFailure, result.OriginalException);
+            Assert.AreEqual(1, received.Count);
+            Assert.AreSame(cancellation, received[0]);
             CollectionAssert.AreEqual(new List<string> { "cancel", "finally" }, log);
         }
 
@@ -2474,167 +2727,126 @@ namespace TryExecuteTests.Tests.Fluent
         }
 
         [TestMethod]
-        public void CatchCancellation_Sync_AsyncVoidLambda_ThrowsNotSupportedException_Test()
+        public void Execute_CatchCancellationAsyncLambdaThrowsAfterAwait_SameInstancePropagates_LaterHandlersSkipped_FinallyRuns_Test()
         {
+            var log = new List<string>();
+            var failure = new InvalidOperationException("async-handler-failed");
             Func<int> tryBlock = () => throw new OperationCanceledException("cancelled");
-            var builder = TryBuilder.Do(tryBlock);
 
-            Assert.ThrowsException<NotSupportedException>(() =>
-            {
-                builder.CatchCancellation(async ex => throw await Task.FromResult(new InvalidOperationException("async-handler-failed")));
-            });
-        }
+            var builder = TryBuilder.Do(tryBlock)
+                .CatchCancellation(async ex =>
+                {
+                    await Task.Yield();
 
-        [TestMethod]
-        public void CatchCancellation_Sync_AsyncVoidTokenLambda_ThrowsNotSupportedException_Test()
-        {
-            Func<int> tryBlock = () => throw new OperationCanceledException("cancelled");
-            var builder = TryBuilder.Do(tryBlock);
+                    throw failure;
+                })
+                .CatchCancellation(ex => log.Add("later"))
+                .Finally(() => log.Add("finally"));
 
-            Assert.ThrowsException<NotSupportedException>(() =>
-            {
-                builder.CatchCancellation(async (ex, ct) => throw await Task.FromResult(new InvalidOperationException("async-token-handler-failed")));
-            });
-        }
-
-        [TestMethod]
-        public void Execute_CatchCancellationAsyncVoidMethodGroup_ThrowsNotSupportedAtRegistration_BuilderUnchanged_Test()
-        {
-            var original = new OperationCanceledException("cancelled");
-            Func<int> tryBlock = () => throw original;
-            var builder = TryBuilder.Do(tryBlock);
-
-            Assert.ThrowsException<NotSupportedException>(() =>
-            {
-                builder.CatchCancellation(AsyncVoidCancellationHandler);
-            });
-
-            var thrown = Assert.ThrowsException<OperationCanceledException>(() =>
+            var thrown = Assert.ThrowsException<InvalidOperationException>(() =>
             {
                 builder.Execute();
             });
 
-            Assert.AreSame(original, thrown);
+            Assert.AreSame(failure, thrown);
+            CollectionAssert.AreEqual(new List<string> { "finally" }, log);
         }
 
         [TestMethod]
-        public async Task ExecuteAsync_CatchCancellationAsyncVoidMethodGroup_ThrowsNotSupportedAtRegistration_BuilderUnchanged_Test()
+        public void Execute_CatchCancellationAsyncTokenLambdaThrowsAfterAwait_SameInstancePropagates_FinallyRuns_Test()
+        {
+            var log = new List<string>();
+            var failure = new InvalidOperationException("async-token-handler-failed");
+            Func<int> tryBlock = () => throw new OperationCanceledException("cancelled");
+
+            var builder = TryBuilder.Do(tryBlock)
+                .CatchCancellation(async (ex, ct) =>
+                {
+                    await Task.Yield();
+
+                    throw failure;
+                })
+                .Finally(() => log.Add("finally"));
+
+            var thrown = Assert.ThrowsException<InvalidOperationException>(() =>
+            {
+                builder.Execute();
+            });
+
+            Assert.AreSame(failure, thrown);
+            CollectionAssert.AreEqual(new List<string> { "finally" }, log);
+        }
+
+        [TestMethod]
+        public void Execute_CatchCancellationAsyncVoidMethodGroup_IsAccepted_ReturnsCanceledResult_Test()
+        {
+            var original = new OperationCanceledException("cancelled");
+            Func<int> tryBlock = () => throw original;
+
+            var result = TryBuilder.Do(tryBlock)
+                .CatchCancellation(AsyncVoidCancellationHandler)
+                .Execute();
+
+            Assert.IsFalse(result.Succeeded);
+            Assert.IsTrue(result.IsCanceled);
+            Assert.AreSame(original, result.Exception);
+        }
+
+        [TestMethod]
+        public async Task ExecuteAsync_CatchCancellationAsyncVoidMethodGroup_IsAccepted_ReturnsCanceledResult_Test()
         {
             var original = new OperationCanceledException("cancelled");
             Func<Task<int>> tryBlock = () => throw original;
-            var builder = TryBuilder.Do(tryBlock);
 
-            Assert.ThrowsException<NotSupportedException>(() =>
-            {
-                builder.CatchCancellation(AsyncVoidCancellationHandler);
-            });
+            var result = await TryBuilder.Do(tryBlock)
+                .CatchCancellation(AsyncVoidCancellationHandler)
+                .ExecuteAsync();
 
-            var thrown = await Assert.ThrowsExceptionAsync<OperationCanceledException>(async () =>
-            {
-                await builder.ExecuteAsync();
-            });
-
-            Assert.AreSame(original, thrown);
+            Assert.IsFalse(result.Succeeded);
+            Assert.IsTrue(result.IsCanceled);
+            Assert.AreSame(original, result.Exception);
         }
 
         [TestMethod]
-        public void Execute_CatchCancellationMulticastWithAsyncVoidFirst_ThrowsNotSupportedAtRegistration_BuilderUnchanged_Test()
+        public void Execute_CatchCancellationMulticastWithAsyncVoid_IsAccepted_SyncTargetRuns_ReturnsCanceledResult_Test()
         {
             var log = new List<string>();
             var original = new OperationCanceledException("cancelled");
             Func<int> tryBlock = () => throw original;
-            var builder = TryBuilder.Do(tryBlock);
 
             Action<OperationCanceledException> multicast = AsyncVoidCancellationHandler;
             multicast += ex => log.Add("sync-handler");
 
-            Assert.ThrowsException<NotSupportedException>(() =>
-            {
-                builder.CatchCancellation(multicast);
-            });
+            var result = TryBuilder.Do(tryBlock)
+                .CatchCancellation(multicast)
+                .Finally(() => log.Add("finally"))
+                .Execute();
 
-            var thrown = Assert.ThrowsException<OperationCanceledException>(() =>
-            {
-                builder.Execute();
-            });
-
-            Assert.AreSame(original, thrown);
-            Assert.AreEqual(0, log.Count);
+            Assert.IsFalse(result.Succeeded);
+            Assert.IsTrue(result.IsCanceled);
+            Assert.AreSame(original, result.Exception);
+            CollectionAssert.AreEqual(new List<string> { "sync-handler", "finally" }, log);
         }
 
         [TestMethod]
-        public void Execute_CatchCancellationMulticastWithAsyncVoidLast_ThrowsNotSupportedAtRegistration_BuilderUnchanged_Test()
-        {
-            var log = new List<string>();
-            var original = new OperationCanceledException("cancelled");
-            Func<int> tryBlock = () => throw original;
-            var builder = TryBuilder.Do(tryBlock);
-
-            Action<OperationCanceledException> multicast = ex => log.Add("sync-handler");
-            multicast += AsyncVoidCancellationHandler;
-
-            Assert.ThrowsException<NotSupportedException>(() =>
-            {
-                builder.CatchCancellation(multicast);
-            });
-
-            var thrown = Assert.ThrowsException<OperationCanceledException>(() =>
-            {
-                builder.Execute();
-            });
-
-            Assert.AreSame(original, thrown);
-            Assert.AreEqual(0, log.Count);
-        }
-
-        [TestMethod]
-        public async Task ExecuteAsync_CatchCancellationMulticastWithAsyncVoidFirst_ThrowsNotSupportedAtRegistration_BuilderUnchanged_Test()
+        public async Task ExecuteAsync_CatchCancellationMulticastWithAsyncVoid_IsAccepted_SyncTargetRuns_ReturnsCanceledResult_Test()
         {
             var log = new List<string>();
             var original = new OperationCanceledException("cancelled");
             Func<Task<int>> tryBlock = () => throw original;
-            var builder = TryBuilder.Do(tryBlock);
 
             Action<OperationCanceledException> multicast = AsyncVoidCancellationHandler;
             multicast += ex => log.Add("sync-handler");
 
-            Assert.ThrowsException<NotSupportedException>(() =>
-            {
-                builder.CatchCancellation(multicast);
-            });
+            var result = await TryBuilder.Do(tryBlock)
+                .CatchCancellation(multicast)
+                .Finally(() => log.Add("finally"))
+                .ExecuteAsync();
 
-            var thrown = await Assert.ThrowsExceptionAsync<OperationCanceledException>(async () =>
-            {
-                await builder.ExecuteAsync();
-            });
-
-            Assert.AreSame(original, thrown);
-            Assert.AreEqual(0, log.Count);
-        }
-
-        [TestMethod]
-        public async Task ExecuteAsync_CatchCancellationMulticastWithAsyncVoidLast_ThrowsNotSupportedAtRegistration_BuilderUnchanged_Test()
-        {
-            var log = new List<string>();
-            var original = new OperationCanceledException("cancelled");
-            Func<Task<int>> tryBlock = () => throw original;
-            var builder = TryBuilder.Do(tryBlock);
-
-            Action<OperationCanceledException> multicast = ex => log.Add("sync-handler");
-            multicast += AsyncVoidCancellationHandler;
-
-            Assert.ThrowsException<NotSupportedException>(() =>
-            {
-                builder.CatchCancellation(multicast);
-            });
-
-            var thrown = await Assert.ThrowsExceptionAsync<OperationCanceledException>(async () =>
-            {
-                await builder.ExecuteAsync();
-            });
-
-            Assert.AreSame(original, thrown);
-            Assert.AreEqual(0, log.Count);
+            Assert.IsFalse(result.Succeeded);
+            Assert.IsTrue(result.IsCanceled);
+            Assert.AreSame(original, result.Exception);
+            CollectionAssert.AreEqual(new List<string> { "sync-handler", "finally" }, log);
         }
 
         [TestMethod]
@@ -2705,6 +2917,336 @@ namespace TryExecuteTests.Tests.Fluent
             Assert.AreSame(original, result.Exception);
         }
 
+        [TestMethod]
+        public void Execute_CatchCancellationAsyncLambda_HandlerCompletesBeforeFinallyAndExecuteReturns_Test()
+        {
+            var log = new List<string>();
+            var received = new List<OperationCanceledException>();
+            var canceled = new OperationCanceledException("cancelled");
+            Func<int> tryBlock = () => throw canceled;
+
+            var result = TryBuilder.Do(tryBlock)
+                .CatchCancellation(async ex =>
+                {
+                    await Task.Delay(20);
+                    received.Add(ex);
+                    log.Add("handler");
+                })
+                .Finally(() => log.Add("finally"))
+                .Execute();
+
+            Assert.IsFalse(result.Succeeded);
+            Assert.IsTrue(result.IsCanceled);
+            Assert.AreSame(canceled, result.Exception);
+            Assert.AreEqual(1, received.Count);
+            Assert.AreSame(canceled, received[0]);
+            CollectionAssert.AreEqual(new List<string> { "handler", "finally" }, log);
+        }
+
+        [TestMethod]
+        public void Execute_CatchCancellationAsyncTokenLambda_PreCanceledToken_HandlerRunsWithSameToken_BeforeFinally_Test()
+        {
+            using var cts = new CancellationTokenSource();
+            cts.Cancel();
+
+            var log = new List<string>();
+            var received = CancellationToken.None;
+            Func<CancellationToken, int> tryBlock = ct =>
+            {
+                ct.ThrowIfCancellationRequested();
+
+                return 1;
+            };
+
+            var result = TryBuilder.Do(tryBlock, cts.Token)
+                .CatchCancellation(async (ex, ct) =>
+                {
+                    received = ct;
+                    await Task.Yield();
+                    log.Add("handler");
+                })
+                .Finally(() => log.Add("finally"))
+                .Execute();
+
+            Assert.AreEqual(cts.Token, received);
+            Assert.IsFalse(result.Succeeded);
+            Assert.IsTrue(result.IsCanceled);
+            CollectionAssert.AreEqual(new List<string> { "handler", "finally" }, log);
+        }
+
+        [TestMethod]
+        public void Execute_CatchCancellationTaskHandlerReturnsCanceledTask_TaskCanceledPropagates_LaterHandlersSkipped_FinallyRuns_Test()
+        {
+            using var cts = new CancellationTokenSource();
+            cts.Cancel();
+
+            var log = new List<string>();
+            Func<CancellationToken, int> tryBlock = ct =>
+            {
+                ct.ThrowIfCancellationRequested();
+
+                return 1;
+            };
+
+            var builder = TryBuilder.Do(tryBlock, cts.Token)
+                .CatchCancellation((ex, ct) => Task.Delay(Timeout.Infinite, ct))
+                .CatchCancellation(ex => log.Add("later"))
+                .Finally(() => log.Add("finally"));
+
+            Assert.ThrowsException<TaskCanceledException>(() =>
+            {
+                builder.Execute();
+            });
+
+            CollectionAssert.AreEqual(new List<string> { "finally" }, log);
+        }
+
+        [TestMethod]
+        public void Execute_CatchCancellationAsyncHandlerThrowsNewOperationCanceledAfterAwait_PropagatesSameInstance_NotHandledAgain_Test()
+        {
+            var log = new List<string>();
+            var invocations = 0;
+            var replacement = new OperationCanceledException("replacement");
+            Func<int> tryBlock = () => throw new OperationCanceledException("cancelled");
+
+            var builder = TryBuilder.Do(tryBlock)
+                .CatchCancellation(async ex =>
+                {
+                    invocations++;
+                    await Task.Yield();
+
+                    throw replacement;
+                })
+                .CatchCancellation(ex => log.Add("later"))
+                .Finally(() => log.Add("finally"));
+
+            var thrown = Assert.ThrowsException<OperationCanceledException>(() =>
+            {
+                builder.Execute();
+            });
+
+            Assert.AreSame(replacement, thrown);
+            Assert.AreEqual(1, invocations);
+            CollectionAssert.AreEqual(new List<string> { "finally" }, log);
+        }
+
+        [TestMethod]
+        public void Execute_FallbackThrowsOperationCanceled_AsyncCancellationHandler_AwaitedBeforeFinally_CanceledResult_Test()
+        {
+            var log = new List<string>();
+            var failure = new InvalidOperationException("boom");
+            var fromFallback = new OperationCanceledException("fallback-cancelled");
+            Func<int> tryBlock = () => throw failure;
+            Func<int> fallback = () => throw fromFallback;
+
+            var result = TryBuilder.Do(tryBlock)
+                .Catch<InvalidOperationException>(ex => log.Add("catch-ioe"))
+                .Fallback(fallback)
+                .CatchCancellation(async ex =>
+                {
+                    await Task.Delay(20);
+                    log.Add("cancel");
+                })
+                .Finally(() => log.Add("finally"))
+                .Execute();
+
+            Assert.IsFalse(result.Succeeded);
+            Assert.IsTrue(result.IsCanceled);
+            Assert.AreSame(fromFallback, result.Exception);
+            Assert.AreSame(failure, result.OriginalException);
+            CollectionAssert.AreEqual(new List<string> { "catch-ioe", "cancel", "finally" }, log);
+        }
+
+        [TestMethod]
+        public void Execute_CatchCancellationAsyncUnderNonPumpingSynchronizationContext_StartsOnCallerThreadWithoutContext_NoDeadlock_ContextRestored_Test()
+        {
+            var context = new NonPumpingSynchronizationContext();
+            var log = new List<string>();
+            var canceled = new OperationCanceledException("cancelled");
+            var callerThreadId = 0;
+            var handlerThreadId = -1;
+            SynchronizationContext handlerContext = new SynchronizationContext();
+            SynchronizationContext contextAfter = null;
+            TryResult<int> result = null;
+            Exception failure = null;
+            Func<int> tryBlock = () => throw canceled;
+
+            var thread = new Thread(() =>
+            {
+                SynchronizationContext.SetSynchronizationContext(context);
+                callerThreadId = Environment.CurrentManagedThreadId;
+
+                try
+                {
+                    result = TryBuilder.Do(tryBlock)
+                        .CatchCancellation(async ex =>
+                        {
+                            handlerThreadId = Environment.CurrentManagedThreadId;
+                            handlerContext = SynchronizationContext.Current;
+                            await Task.Delay(20);
+                            log.Add("after-await");
+                        })
+                        .Finally(() => log.Add("finally"))
+                        .Execute();
+                    contextAfter = SynchronizationContext.Current;
+                }
+                catch (Exception e)
+                {
+                    failure = e;
+                }
+            })
+            {
+                IsBackground = true
+            };
+
+            thread.Start();
+            var finished = thread.Join(TimeSpan.FromSeconds(10));
+
+            Assert.IsTrue(finished);
+            Assert.IsNull(failure);
+            Assert.AreEqual(callerThreadId, handlerThreadId);
+            Assert.IsNull(handlerContext);
+            Assert.AreSame(context, contextAfter);
+            Assert.AreEqual(0, context.PendingCount);
+            CollectionAssert.AreEqual(new List<string> { "after-await", "finally" }, log);
+            Assert.IsFalse(result.Succeeded);
+            Assert.IsTrue(result.IsCanceled);
+            Assert.AreSame(canceled, result.Exception);
+        }
+
+        [TestMethod]
+        public void Execute_CatchCancellationAsyncHandlerThrowsUnderNonPumpingSynchronizationContext_CallerContextRestored_Test()
+        {
+            var context = new NonPumpingSynchronizationContext();
+            var log = new List<string>();
+            var handlerFailure = new InvalidOperationException("handler-failed");
+            SynchronizationContext contextAfter = null;
+            Exception failure = null;
+            Func<int> tryBlock = () => throw new OperationCanceledException("cancelled");
+
+            var thread = new Thread(() =>
+            {
+                SynchronizationContext.SetSynchronizationContext(context);
+
+                try
+                {
+                    TryBuilder.Do(tryBlock)
+                        .CatchCancellation(async ex =>
+                        {
+                            await Task.Delay(20);
+
+                            throw handlerFailure;
+                        })
+                        .Finally(() => log.Add("finally"))
+                        .Execute();
+                }
+                catch (Exception e)
+                {
+                    failure = e;
+                    contextAfter = SynchronizationContext.Current;
+                }
+            })
+            {
+                IsBackground = true
+            };
+
+            thread.Start();
+            var finished = thread.Join(TimeSpan.FromSeconds(10));
+
+            Assert.IsTrue(finished);
+            Assert.AreSame(handlerFailure, failure);
+            Assert.AreSame(context, contextAfter);
+            Assert.AreEqual(0, context.PendingCount);
+            CollectionAssert.AreEqual(new List<string> { "finally" }, log);
+        }
+
+        [TestMethod]
+        public void Execute_CatchCancellationAsyncHandlerReturnsNullTask_ThrowsInvalidOperationException_LaterHandlersSkipped_FinallyRuns_Test()
+        {
+            var log = new List<string>();
+            Func<int> tryBlock = () => throw new OperationCanceledException("cancelled");
+            Func<OperationCanceledException, Task> nullTaskHandler = ex => null;
+
+            var builder = TryBuilder.Do(tryBlock)
+                .CatchCancellation(nullTaskHandler)
+                .CatchCancellation(ex => log.Add("later"))
+                .Finally(() => log.Add("finally"));
+
+            Assert.ThrowsException<InvalidOperationException>(() =>
+            {
+                builder.Execute();
+            });
+
+            CollectionAssert.AreEqual(new List<string> { "finally" }, log);
+        }
+
+        [TestMethod]
+        public void Execute_NonGenericDoAction_CatchCancellationAsyncLambda_AwaitedBeforeExecuteReturns_Test()
+        {
+            var log = new List<string>();
+            var canceled = new OperationCanceledException("cancelled");
+            Action tryBlock = () => { throw canceled; };
+
+            var result = TryBuilder.Do(tryBlock)
+                .CatchCancellation(async ex =>
+                {
+                    await Task.Delay(20);
+                    log.Add("handler");
+                })
+                .Finally(() => log.Add("finally"))
+                .Execute();
+
+            Assert.IsFalse(result.Succeeded);
+            Assert.IsTrue(result.IsCanceled);
+            Assert.AreSame(canceled, result.Exception);
+            CollectionAssert.AreEqual(new List<string> { "handler", "finally" }, log);
+        }
+
+        [TestMethod]
+        public void Execute_CatchCancellationTaskReturningMethodGroup_IsAwaited_Test()
+        {
+            var log = new List<string>();
+            var canceled = new OperationCanceledException("cancelled");
+            Func<int> tryBlock = () => throw canceled;
+
+            async Task OnCanceled(OperationCanceledException ex)
+            {
+                await Task.Delay(20);
+                log.Add("handler");
+            }
+
+            var result = TryBuilder.Do(tryBlock)
+                .CatchCancellation(OnCanceled)
+                .Finally(() => log.Add("finally"))
+                .Execute();
+
+            Assert.IsTrue(result.IsCanceled);
+            Assert.AreSame(canceled, result.Exception);
+            CollectionAssert.AreEqual(new List<string> { "handler", "finally" }, log);
+        }
+
+        [TestMethod]
+        public void Execute_CatchCancellationAsyncHandlerThrowsSynchronously_SameInstancePropagates_FinallyRuns_Test()
+        {
+            var log = new List<string>();
+            var failure = new InvalidOperationException("handler-failed");
+            Func<int> tryBlock = () => throw new OperationCanceledException("cancelled");
+            Func<OperationCanceledException, Task> throwingHandler = ex => throw failure;
+
+            var builder = TryBuilder.Do(tryBlock)
+                .CatchCancellation(throwingHandler)
+                .CatchCancellation(ex => log.Add("later"))
+                .Finally(() => log.Add("finally"));
+
+            var thrown = Assert.ThrowsException<InvalidOperationException>(() =>
+            {
+                builder.Execute();
+            });
+
+            Assert.AreSame(failure, thrown);
+            CollectionAssert.AreEqual(new List<string> { "finally" }, log);
+        }
+
         private static MethodInfo FindCatchCancellation(Type builderType, Type handlerType)
             => builderType.GetMethod(
                 "CatchCancellation",
@@ -2713,7 +3255,7 @@ namespace TryExecuteTests.Tests.Fluent
                 new[] { handlerType },
                 null);
 
-        private static MethodInfo FindGenericTaskGuard(Type builderType, bool withToken)
+        private static MethodInfo FindGenericTaskOverload(Type builderType, bool withToken)
         {
             var genericOverloads = Array.FindAll(
                 builderType.GetMethods(BindingFlags.Public | BindingFlags.Instance),
@@ -2729,12 +3271,12 @@ namespace TryExecuteTests.Tests.Fluent
                     && parameters[0].ParameterType.GetGenericArguments().Length == expectedArity;
             });
 
-            Assert.AreEqual(1, matching.Length, "exactly one generic guard overload is expected for this handler shape");
+            Assert.AreEqual(1, matching.Length, "exactly one generic Task-returning overload is expected for this handler shape");
 
             return matching[0];
         }
 
-        private static void AssertGenericTaskGuardShape(MethodInfo method, bool withToken)
+        private static void AssertGenericTaskOverloadShape(MethodInfo method, bool withToken)
         {
             var genericArguments = method.GetGenericArguments();
 

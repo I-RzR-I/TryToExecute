@@ -50,7 +50,17 @@ namespace TryToExecute.Models
         /// <summary>
         ///     Executes the operation asynchronous.
         /// </summary>
+        /// <remarks>
+        ///     <paramref name="cancellationToken"/> is checked before each attempt and cancels the wait between
+        ///     attempts; an <see cref="OperationCanceledException"/> thrown by <paramref name="func"/> is never
+        ///     retried.
+        /// </remarks>
         /// <exception cref="Exception">Thrown when an exception error condition occurs.</exception>
+        /// <exception cref="OperationCanceledException">
+        ///     Thrown when cancellation is requested through <paramref name="cancellationToken"/>, or when
+        ///     <paramref name="func"/>, <see cref="TryRetryOptions.ShouldRetryOn"/> or
+        ///     <see cref="TryRetryOptions.RandomProvider"/> throws one.
+        /// </exception>
         /// <typeparam name="T">Generic type parameter.</typeparam>
         /// <param name="func">The function/action that must be executed.</param>
         /// <param name="cancellationToken">
@@ -107,9 +117,16 @@ namespace TryToExecute.Models
         ///     Executes the given func/operation, cancellable through the given
         ///     <paramref name="cancellationToken"/>.
         /// </summary>
+        /// <remarks>
+        ///     <paramref name="cancellationToken"/> is checked before each attempt and cancels the wait between
+        ///     attempts; an <see cref="OperationCanceledException"/> thrown by <paramref name="func"/> is never
+        ///     retried.
+        /// </remarks>
         /// <exception cref="Exception">Thrown when an exception error condition occurs.</exception>
         /// <exception cref="OperationCanceledException">
-        ///     Thrown when cancellation is requested through <paramref name="cancellationToken"/>.
+        ///     Thrown when cancellation is requested through <paramref name="cancellationToken"/>, or when
+        ///     <paramref name="func"/>, <see cref="TryRetryOptions.ShouldRetryOn"/> or
+        ///     <see cref="TryRetryOptions.RandomProvider"/> throws one.
         /// </exception>
         /// <typeparam name="T">Generic type parameter.</typeparam>
         /// <param name="func">The function/action that must be executed.</param>

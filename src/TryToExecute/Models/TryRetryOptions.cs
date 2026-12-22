@@ -73,15 +73,37 @@ namespace TryToExecute.Models
         ///     Predicate that decides whether an exception is transient and should be retried. Default:
         ///     retry on everything except OperationCanceledException.
         /// </summary>
+        /// <remarks>
+        ///     <para>
+        ///         It is not called for an <see cref="OperationCanceledException"/>, which is never retried.
+        ///     </para>
+        ///     <para>
+        ///         An <see cref="AggregateException"/> made only of cancellations (for example from
+        ///         <c>.Result</c> on a canceled task) is not an <see cref="OperationCanceledException"/>, so by
+        ///         default it is retried. To stop that, return false for it here, or register
+        ///         <c>CatchCancellation</c> on the builder.
+        ///     </para>
+        ///     <para>
+        ///         If this callback throws, that exception replaces the attempt's failure and the policy throws
+        ///         it without further attempts. On the builder it is then handled like an exception from the try
+        ///         block.
+        ///     </para>
+        /// </remarks>
         /// <value>
         ///     The func should retry on.
         /// </value>
         public Func<Exception, bool> ShouldRetryOn { get; set; }
 
         /// <summary>
-        ///     Optional callback invoked on each retry attempt (attempt index, exception). Attempt is 1 -
-        ///     based (1 = first attempt that failed, i.e. before second try).
+        ///     Optional callback invoked with (attempt, exception) after every failed attempt that did not
+        ///     throw an <see cref="OperationCanceledException"/>, including the last one and one that
+        ///     <see cref="ShouldRetryOn"/> declines to retry.
         /// </summary>
+        /// <remarks>
+        ///     It runs before <see cref="ShouldRetryOn"/>. The attempt is 1-based (1 = the first attempt
+        ///     failed). It is not invoked for an <see cref="OperationCanceledException"/>, and exceptions it
+        ///     throws are ignored.
+        /// </remarks>
         /// <value>
         ///     The on retry.
         /// </value>
@@ -91,6 +113,11 @@ namespace TryToExecute.Models
         ///     A provider that returns a random double in [0,1). Provided so tests can inject
         ///     deterministic values. Default uses System.Random.
         /// </summary>
+        /// <remarks>
+        ///     Called only when <see cref="UseJitter"/> is true, to compute the wait before the next attempt. If
+        ///     it throws, that exception replaces the attempt's failure and is thrown from the policy without
+        ///     further attempts; on the builder it is then handled like an exception from the try block.
+        /// </remarks>
         /// <value>
         ///     The random provider.
         /// </value>
