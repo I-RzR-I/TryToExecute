@@ -27,7 +27,8 @@ namespace TryToExecute.Builder.Internal
 {
     /// <summary>
     ///     Runs a Task-returning handler for the synchronous builder: starts it on the calling
-    ///     thread with no <see cref="SynchronizationContext"/> and waits for it.
+    ///     thread with no <see cref="SynchronizationContext"/> and waits for it. Also rejects a null task
+    ///     returned by a cancellation handler on either builder.
     /// </summary>
     internal static class HandlerTasks
     {
@@ -47,7 +48,7 @@ namespace TryToExecute.Builder.Internal
         /// <returns>
         ///     The same <paramref name="task"/>.
         /// </returns>
-        private static Task NotNull(Task task)
+        internal static Task NotNull(Task task)
             => task ?? throw new InvalidOperationException(NullTaskMessage);
 
         /// <summary>

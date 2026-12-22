@@ -1617,7 +1617,7 @@ namespace TryExecuteTests.Tests.Fluent
 
             var exception = Assert.ThrowsException<ArgumentNullException>(() =>
             {
-                builder.CatchCancellation((Func<OperationCanceledException, Task>)null);
+                builder.CatchCancellation<Task>((Func<OperationCanceledException, Task>)null);
             });
 
             Assert.AreEqual("handler", exception.ParamName);
@@ -1630,7 +1630,7 @@ namespace TryExecuteTests.Tests.Fluent
 
             var exception = Assert.ThrowsException<ArgumentNullException>(() =>
             {
-                builder.CatchCancellation((Func<OperationCanceledException, CancellationToken, Task>)null);
+                builder.CatchCancellation<Task>((Func<OperationCanceledException, CancellationToken, Task>)null);
             });
 
             Assert.AreEqual("handler", exception.ParamName);

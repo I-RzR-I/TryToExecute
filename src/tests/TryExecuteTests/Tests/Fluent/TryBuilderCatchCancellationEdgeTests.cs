@@ -1116,7 +1116,7 @@ namespace TryExecuteTests.Tests.Fluent
         [TestMethod]
         public void TryBuilderSync_CatchCancellation_NonGenericFuncTaskOverload_DoesNotExist_Test()
         {
-            var method = FindCatchCancellation(typeof(TryBuilderSync<int>), typeof(Func<OperationCanceledException, Task>));
+            var method = FindNonGenericCatchCancellation(typeof(TryBuilderSync<int>), typeof(Func<OperationCanceledException, Task>));
 
             Assert.IsNull(method);
         }
@@ -1124,67 +1124,72 @@ namespace TryExecuteTests.Tests.Fluent
         [TestMethod]
         public void TryBuilderSync_CatchCancellation_NonGenericFuncTokenTaskOverload_DoesNotExist_Test()
         {
-            var method = FindCatchCancellation(typeof(TryBuilderSync<int>), typeof(Func<OperationCanceledException, CancellationToken, Task>));
+            var method = FindNonGenericCatchCancellation(typeof(TryBuilderSync<int>), typeof(Func<OperationCanceledException, CancellationToken, Task>));
 
             Assert.IsNull(method);
         }
 
         [TestMethod]
-        public void TryBuilderSync_CatchCancellation_HasTwoActionAndTwoGenericTaskOverloads_Test()
+        public void TryBuilderSync_CatchCancellation_HasFourUntypedAndFourTypedOverloads_NoneObsoleteOrHidden_Test()
         {
             var overloads = Array.FindAll(
                 typeof(TryBuilderSync<int>).GetMethods(BindingFlags.Public | BindingFlags.Instance),
                 m => m.Name == "CatchCancellation");
             var actionOverloads = Array.FindAll(overloads, m => !m.IsGenericMethodDefinition);
             var genericOverloads = Array.FindAll(overloads, m => m.IsGenericMethodDefinition);
+            var untypedTaskOverload = FindGenericTaskOverload(typeof(TryBuilderSync<int>), false);
+            var untypedTokenTaskOverload = FindGenericTaskOverload(typeof(TryBuilderSync<int>), true);
+            var typedOverloads = Array.FindAll(genericOverloads, m => !m.Equals(untypedTaskOverload) && !m.Equals(untypedTokenTaskOverload));
 
-            Assert.AreEqual(4, overloads.Length);
+            Assert.AreEqual(8, overloads.Length);
             Assert.AreEqual(2, actionOverloads.Length);
-            Assert.AreEqual(2, genericOverloads.Length);
+            Assert.AreEqual(6, genericOverloads.Length);
+            Assert.AreEqual(4, typedOverloads.Length);
 
+            var actionHandlerTypes = new List<Type>();
             foreach (var overload in actionOverloads)
             {
-                var handlerType = overload.GetParameters()[0].ParameterType;
+                var parameters = overload.GetParameters();
 
-                Assert.IsTrue(
-                    handlerType == typeof(Action<OperationCanceledException>)
-                    || handlerType == typeof(Action<OperationCanceledException, CancellationToken>),
-                    "every non-generic overload is expected to take an Action handler");
+                Assert.AreEqual(1, parameters.Length);
+                actionHandlerTypes.Add(parameters[0].ParameterType);
             }
 
-            AssertGenericTaskOverloadShape(FindGenericTaskOverload(typeof(TryBuilderSync<int>), false), false);
-            AssertGenericTaskOverloadShape(FindGenericTaskOverload(typeof(TryBuilderSync<int>), true), true);
+            CollectionAssert.AreEquivalent(
+                new[] { typeof(Action<OperationCanceledException>), typeof(Action<OperationCanceledException, CancellationToken>) },
+                actionHandlerTypes);
+
+            AssertGenericTaskOverloadShape(untypedTaskOverload, false);
+            AssertGenericTaskOverloadShape(untypedTokenTaskOverload, true);
+            AssertTypedCancellationOverloads(typedOverloads, new[] { 0, 1, 2, 3 });
+
+            foreach (var overload in overloads)
+            {
+                Assert.IsNull(Attribute.GetCustomAttribute(overload, typeof(ObsoleteAttribute)));
+                Assert.IsNull(Attribute.GetCustomAttribute(overload, typeof(EditorBrowsableAttribute)));
+            }
         }
 
         [TestMethod]
-        public void TryBuilderSync_CatchCancellationSyncOverloads_AreNotObsoleteOrHidden_Test()
-        {
-            var plain = FindCatchCancellation(typeof(TryBuilderSync<int>), typeof(Action<OperationCanceledException>));
-            var withToken = FindCatchCancellation(typeof(TryBuilderSync<int>), typeof(Action<OperationCanceledException, CancellationToken>));
-
-            Assert.IsNotNull(plain);
-            Assert.IsNotNull(withToken);
-            Assert.IsNull(Attribute.GetCustomAttribute(plain, typeof(ObsoleteAttribute)));
-            Assert.IsNull(Attribute.GetCustomAttribute(withToken, typeof(ObsoleteAttribute)));
-            Assert.IsNull(Attribute.GetCustomAttribute(plain, typeof(EditorBrowsableAttribute)));
-            Assert.IsNull(Attribute.GetCustomAttribute(withToken, typeof(EditorBrowsableAttribute)));
-        }
-
-        [TestMethod]
-        public void TryBuilderAsync_CatchCancellation_HasExactlyThreePublicOverloads_NoneObsoleteOrHidden_Test()
+        public void TryBuilderAsync_CatchCancellation_HasThreeUntypedAndThreeTypedOverloads_NoneObsoleteOrHidden_Test()
         {
             var overloads = Array.FindAll(
                 typeof(TryBuilderAsync<int>).GetMethods(BindingFlags.Public | BindingFlags.Instance),
                 m => m.Name == "CatchCancellation");
+            var untypedOverloads = Array.FindAll(overloads, m => !m.IsGenericMethodDefinition);
+            var typedOverloads = Array.FindAll(overloads, m => m.IsGenericMethodDefinition);
 
-            Assert.AreEqual(3, overloads.Length);
-            Assert.IsNotNull(FindCatchCancellation(typeof(TryBuilderAsync<int>), typeof(Func<OperationCanceledException, Task>)));
-            Assert.IsNotNull(FindCatchCancellation(typeof(TryBuilderAsync<int>), typeof(Func<OperationCanceledException, CancellationToken, Task>)));
-            Assert.IsNotNull(FindCatchCancellation(typeof(TryBuilderAsync<int>), typeof(Action<OperationCanceledException>)));
+            Assert.AreEqual(6, overloads.Length);
+            Assert.AreEqual(3, untypedOverloads.Length);
+            Assert.AreEqual(3, typedOverloads.Length);
+            Assert.IsNotNull(FindNonGenericCatchCancellation(typeof(TryBuilderAsync<int>), typeof(Func<OperationCanceledException, Task>)));
+            Assert.IsNotNull(FindNonGenericCatchCancellation(typeof(TryBuilderAsync<int>), typeof(Func<OperationCanceledException, CancellationToken, Task>)));
+            Assert.IsNotNull(FindNonGenericCatchCancellation(typeof(TryBuilderAsync<int>), typeof(Action<OperationCanceledException>)));
+
+            AssertTypedCancellationOverloads(typedOverloads, new[] { 0, 2, 3 });
 
             foreach (var overload in overloads)
             {
-                Assert.IsFalse(overload.IsGenericMethodDefinition);
                 Assert.IsNull(Attribute.GetCustomAttribute(overload, typeof(ObsoleteAttribute)));
                 Assert.IsNull(Attribute.GetCustomAttribute(overload, typeof(EditorBrowsableAttribute)));
             }
@@ -3170,7 +3175,7 @@ namespace TryExecuteTests.Tests.Fluent
             Func<OperationCanceledException, Task> nullTaskHandler = ex => null;
 
             var builder = TryBuilder.Do(tryBlock)
-                .CatchCancellation(nullTaskHandler)
+                .CatchCancellation<Task>(nullTaskHandler)
                 .CatchCancellation(ex => log.Add("later"))
                 .Finally(() => log.Add("finally"));
 
@@ -3236,7 +3241,7 @@ namespace TryExecuteTests.Tests.Fluent
             Func<OperationCanceledException, Task> throwingHandler = ex => throw failure;
 
             var builder = TryBuilder.Do(tryBlock)
-                .CatchCancellation(throwingHandler)
+                .CatchCancellation<Task>(throwingHandler)
                 .CatchCancellation(ex => log.Add("later"))
                 .Finally(() => log.Add("finally"));
 
@@ -3249,13 +3254,13 @@ namespace TryExecuteTests.Tests.Fluent
             CollectionAssert.AreEqual(new List<string> { "finally" }, log);
         }
 
-        private static MethodInfo FindCatchCancellation(Type builderType, Type handlerType)
-            => builderType.GetMethod(
-                "CatchCancellation",
-                BindingFlags.Public | BindingFlags.Instance,
-                null,
-                new[] { handlerType },
-                null);
+        private static MethodInfo FindNonGenericCatchCancellation(Type builderType, Type handlerType)
+            => Array.Find(
+                builderType.GetMethods(BindingFlags.Public | BindingFlags.Instance),
+                m => m.Name == "CatchCancellation"
+                    && !m.IsGenericMethodDefinition
+                    && m.GetParameters().Length == 1
+                    && m.GetParameters()[0].ParameterType == handlerType);
 
         private static MethodInfo FindGenericTaskOverload(Type builderType, bool withToken)
         {
@@ -3270,7 +3275,8 @@ namespace TryExecuteTests.Tests.Fluent
 
                 return parameters.Length == 1
                     && parameters[0].ParameterType.IsGenericType
-                    && parameters[0].ParameterType.GetGenericArguments().Length == expectedArity;
+                    && parameters[0].ParameterType.GetGenericArguments().Length == expectedArity
+                    && parameters[0].ParameterType.GetGenericArguments()[0] == typeof(OperationCanceledException);
             });
 
             Assert.AreEqual(1, matching.Length, "exactly one generic Task-returning overload is expected for this handler shape");
@@ -3306,6 +3312,43 @@ namespace TryExecuteTests.Tests.Fluent
                 Assert.AreSame(typeof(CancellationToken), handlerArguments[1]);
 
             Assert.AreSame(taskParameter, handlerArguments[handlerArguments.Length - 1]);
+        }
+
+        private static void AssertTypedCancellationOverloads(MethodInfo[] typedOverloads, int[] expectedShapes)
+        {
+            var matchedShapes = new List<int>();
+
+            foreach (var overload in typedOverloads)
+            {
+                var genericArguments = overload.GetGenericArguments();
+
+                Assert.AreEqual(1, genericArguments.Length);
+
+                var exceptionParameter = genericArguments[0];
+
+                CollectionAssert.AreEqual(new[] { typeof(OperationCanceledException) }, exceptionParameter.GetGenericParameterConstraints());
+                Assert.AreEqual(GenericParameterAttributes.None, exceptionParameter.GenericParameterAttributes & GenericParameterAttributes.SpecialConstraintMask);
+
+                var parameters = overload.GetParameters();
+
+                Assert.AreEqual(1, parameters.Length);
+
+                var shapes = new[]
+                {
+                    typeof(Action<>).MakeGenericType(exceptionParameter),
+                    typeof(Action<,>).MakeGenericType(exceptionParameter, typeof(CancellationToken)),
+                    typeof(Func<,>).MakeGenericType(exceptionParameter, typeof(Task)),
+                    typeof(Func<,,>).MakeGenericType(exceptionParameter, typeof(CancellationToken), typeof(Task))
+                };
+                var shape = Array.IndexOf(shapes, parameters[0].ParameterType);
+
+                Assert.IsTrue(shape >= 0, "every typed overload is expected to take an Action or Task-returning Func handler of its type parameter");
+                matchedShapes.Add(shape);
+            }
+
+            matchedShapes.Sort();
+
+            CollectionAssert.AreEqual(expectedShapes, matchedShapes);
         }
 
         private static async void AsyncVoidCancellationHandler(OperationCanceledException ex)

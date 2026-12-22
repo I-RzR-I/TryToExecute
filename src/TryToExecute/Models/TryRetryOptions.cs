@@ -80,8 +80,9 @@ namespace TryToExecute.Models
         ///     <para>
         ///         An <see cref="AggregateException"/> made only of cancellations (for example from
         ///         <c>.Result</c> on a canceled task) is not an <see cref="OperationCanceledException"/>, so by
-        ///         default it is retried. To stop that, return false for it here, or register
-        ///         <c>CatchCancellation</c> on the builder.
+        ///         default it is retried. To stop that, return false for it here, or register on the builder a
+        ///         <c>CatchCancellation</c> handler that matches the cancellation (untyped handlers match all; the
+        ///         aggregate is matched by its first inner cancellation).
         ///     </para>
         ///     <para>
         ///         If this callback throws, that exception replaces the attempt's failure and the policy throws

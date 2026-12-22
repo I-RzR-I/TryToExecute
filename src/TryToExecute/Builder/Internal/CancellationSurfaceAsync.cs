@@ -27,11 +27,12 @@ using TryToExecute.Extensions;
 namespace TryToExecute.Builder.Internal
 {
     /// <summary>
-    ///     Runs the asynchronous try block of a single execution, surfaces an <see cref="AggregateException"/>
-    ///     that contains only cancellations as its first inner cancellation (keeping the original
-    ///     stack trace) and records the most recent failure that is not a cancellation. One instance
-    ///     serves one execution, so no state is shared between executions of the builder. This class
-    ///     cannot be inherited.
+    ///     Runs the try block of a single execution, surfaces an <see cref="AggregateException"/> that
+    ///     contains only cancellations as its first inner cancellation (keeping the original stack trace)
+    ///     when a registered cancellation handler matches that cancellation, and records the most recent
+    ///     failure that is not an <see cref="OperationCanceledException"/> (including an aggregate of
+    ///     cancellations that no handler matches). One instance serves one execution, so no state is
+    ///     shared between executions of the builder. This class cannot be inherited.
     /// </summary>
     /// <typeparam name="T">Generic type parameter.</typeparam>
     internal sealed class CancellationSurfaceAsync<T>
@@ -42,12 +43,22 @@ namespace TryToExecute.Builder.Internal
         private readonly Func<CancellationToken, Task<T>> _tryBlock;
 
         /// <summary>
+        ///     (Immutable) whether a registered cancellation handler matches a given cancellation.
+        /// </summary>
+        private readonly Func<OperationCanceledException, bool> _handles;
+
+        /// <summary>
         ///     Initializes a new instance of the <see cref="CancellationSurfaceAsync{T}"/> class.
         /// </summary>
         /// <param name="tryBlock">The try block with token.</param>
-        internal CancellationSurfaceAsync(Func<CancellationToken, Task<T>> tryBlock)
+        /// <param name="handles">
+        ///     Returns true when a registered cancellation handler matches the given cancellation; an
+        ///     <see cref="AggregateException"/> is unwrapped only then.
+        /// </param>
+        internal CancellationSurfaceAsync(Func<CancellationToken, Task<T>> tryBlock, Func<OperationCanceledException, bool> handles)
         {
             _tryBlock = tryBlock;
+            _handles = handles;
         }
 
         /// <summary>
@@ -72,7 +83,7 @@ namespace TryToExecute.Builder.Internal
             {
                 return await _tryBlock(cancellationToken);
             }
-            catch (AggregateException aggregate) when (aggregate.TryGetCancellation(out var canceled))
+            catch (AggregateException aggregate) when (aggregate.TryGetCancellation(out var canceled) && _handles(canceled))
             {
                 ExceptionDispatchInfo.Capture(canceled).Throw();
 

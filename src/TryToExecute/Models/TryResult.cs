@@ -63,13 +63,13 @@ namespace TryToExecute.Models
         ///     <list type="bullet">
         ///         <item><description>
         ///             <c>Fallback</c> threw (an ordinary exception, a mixed <see cref="AggregateException"/>,
-        ///             an <see cref="AggregateException"/> made only of cancellations when
-        ///             <c>CatchCancellation</c> is not registered, or a cancellation, including an
-        ///             <see cref="AggregateException"/> made only of cancellations, when
-        ///             <c>CatchCancellation</c> is registered):
+        ///             an <see cref="AggregateException"/> made only of cancellations when no registered
+        ///             <c>CatchCancellation</c> handler matches it, or a cancellation, including an
+        ///             <see cref="AggregateException"/> made only of cancellations, when a matching
+        ///             <c>CatchCancellation</c> handler is registered; untyped handlers match all):
         ///             <see cref="Exception"/> is the exception thrown by <c>Fallback</c> (for an
-        ///             <see cref="AggregateException"/> made only of cancellations with <c>CatchCancellation</c>
-        ///             registered, its first inner cancellation) and this property is the
+        ///             <see cref="AggregateException"/> made only of cancellations with a matching
+        ///             <c>CatchCancellation</c> handler registered, its first inner cancellation) and this property is the
         ///             exception that triggered <c>Fallback</c>. After retries that is the last attempt's failure,
         ///             or any other exception the retry policy itself threw.
         ///         </description></item>
