@@ -259,7 +259,6 @@ namespace TryToExecute.Builder
         ///     limitations. The token is usually already cancelled when the handler runs: do not pass it
         ///     to cleanup or response I/O (use <see cref="CancellationToken.None"/> or a fresh timeout
         ///     token), or the handler's own <see cref="OperationCanceledException"/> will propagate.
-        /// 
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         ///     Thrown when <paramref name="handler"/> is null.

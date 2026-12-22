@@ -1114,7 +1114,7 @@ namespace TryExecuteTests.Tests.Fluent
         }
 
         [TestMethod]
-        public void TryBuilderSync_CatchCancellationNonGenericTaskGuard_IsRemoved_Test()
+        public void TryBuilderSync_CatchCancellation_NonGenericFuncTaskOverload_DoesNotExist_Test()
         {
             var method = FindCatchCancellation(typeof(TryBuilderSync<int>), typeof(Func<OperationCanceledException, Task>));
 
@@ -1122,7 +1122,7 @@ namespace TryExecuteTests.Tests.Fluent
         }
 
         [TestMethod]
-        public void TryBuilderSync_CatchCancellationNonGenericTokenTaskGuard_IsRemoved_Test()
+        public void TryBuilderSync_CatchCancellation_NonGenericFuncTokenTaskOverload_DoesNotExist_Test()
         {
             var method = FindCatchCancellation(typeof(TryBuilderSync<int>), typeof(Func<OperationCanceledException, CancellationToken, Task>));
 
@@ -1157,7 +1157,7 @@ namespace TryExecuteTests.Tests.Fluent
         }
 
         [TestMethod]
-        public void TryBuilderSync_CatchCancellationSyncOverloads_AreNotObsolete_Test()
+        public void TryBuilderSync_CatchCancellationSyncOverloads_AreNotObsoleteOrHidden_Test()
         {
             var plain = FindCatchCancellation(typeof(TryBuilderSync<int>), typeof(Action<OperationCanceledException>));
             var withToken = FindCatchCancellation(typeof(TryBuilderSync<int>), typeof(Action<OperationCanceledException, CancellationToken>));
@@ -1166,6 +1166,8 @@ namespace TryExecuteTests.Tests.Fluent
             Assert.IsNotNull(withToken);
             Assert.IsNull(Attribute.GetCustomAttribute(plain, typeof(ObsoleteAttribute)));
             Assert.IsNull(Attribute.GetCustomAttribute(withToken, typeof(ObsoleteAttribute)));
+            Assert.IsNull(Attribute.GetCustomAttribute(plain, typeof(EditorBrowsableAttribute)));
+            Assert.IsNull(Attribute.GetCustomAttribute(withToken, typeof(EditorBrowsableAttribute)));
         }
 
         [TestMethod]
@@ -3226,7 +3228,7 @@ namespace TryExecuteTests.Tests.Fluent
         }
 
         [TestMethod]
-        public void Execute_CatchCancellationAsyncHandlerThrowsSynchronously_SameInstancePropagates_FinallyRuns_Test()
+        public void Execute_CatchCancellationTaskHandlerThrowsSynchronously_SameInstancePropagates_LaterHandlersSkipped_FinallyRuns_Test()
         {
             var log = new List<string>();
             var failure = new InvalidOperationException("handler-failed");

@@ -94,7 +94,7 @@ namespace TryToExecute.Builder
         ///         <see cref="OperationCanceledException"/> and does reach <c>Catch</c>.
         ///     </para>
         ///     <para>
-        ///         If a handler throws, that exception propagates out of <c>Execute</c>/<c>ExecuteAsync</c>;
+        ///         If a handler throws, that exception propagates out of <c>Execute</c>;
         ///         <c>Fallback</c> does not run and the <c>Finally</c> blocks still run.
         ///     </para>
         ///     <para>
@@ -102,10 +102,15 @@ namespace TryToExecute.Builder
         ///         <c>async void</c>: it is not awaited, so <c>Execute</c> can return, and the <c>Finally</c>
         ///         blocks can run, before it finishes, and an exception it throws is not observed by the builder
         ///         and can crash the process. Use <see cref="CatchAsync{TException}(Func{TException, Task})"/>
-        ///         for a handler that awaits. A handler that returns a <c>ValueTask</c> is not awaited either;
-        ///         call <c>AsTask()</c> and use <c>CatchAsync</c>.
+        ///         for a handler that awaits. A lambda that returns a <see cref="Task"/> or <c>ValueTask</c> without
+        ///         <c>async</c> (for example <c>ex =&gt; LogAsync(ex)</c>) also binds to <c>Catch</c>: its task is
+        ///         discarded, not awaited, and its exception is lost; use <c>CatchAsync</c> (with <c>AsTask()</c>
+        ///         for a <c>ValueTask</c>).
         ///     </para>
         /// </remarks>
+        /// <exception cref="ArgumentNullException">
+        ///     Thrown when <paramref name="handler"/> is null.
+        /// </exception>
         /// <param name="handler">The handler.</param>
         /// <returns>
         ///     A TryBuilderSync&lt;T&gt;
@@ -142,7 +147,7 @@ namespace TryToExecute.Builder
         ///         <see cref="OperationCanceledException"/> and does reach <c>Catch</c>.
         ///     </para>
         ///     <para>
-        ///         If a handler throws, that exception propagates out of <c>Execute</c>/<c>ExecuteAsync</c>;
+        ///         If a handler throws, that exception propagates out of <c>Execute</c>;
         ///         <c>Fallback</c> does not run and the <c>Finally</c> blocks still run.
         ///     </para>
         ///     <para>
@@ -152,10 +157,15 @@ namespace TryToExecute.Builder
         ///         and can crash the process. Such a handler can still be using the token after <c>Execute</c>
         ///         returns; do not dispose its <see cref="CancellationTokenSource"/> while the handler may be
         ///         running. Use <see cref="CatchAsync{TException}(Func{TException, CancellationToken, Task})"/>
-        ///         for a handler that awaits. A handler that returns a <c>ValueTask</c> is not awaited either;
-        ///         call <c>AsTask()</c> and use <c>CatchAsync</c>.
+        ///         for a handler that awaits. A lambda that returns a <see cref="Task"/> or <c>ValueTask</c> without
+        ///         <c>async</c> (for example <c>ex =&gt; LogAsync(ex)</c>) also binds to <c>Catch</c>: its task is
+        ///         discarded, not awaited, and its exception is lost; use <c>CatchAsync</c> (with <c>AsTask()</c>
+        ///         for a <c>ValueTask</c>).
         ///     </para>
         /// </remarks>
+        /// <exception cref="ArgumentNullException">
+        ///     Thrown when <paramref name="handler"/> is null.
+        /// </exception>
         /// <param name="handler">The handler.</param>
         /// <returns>
         ///     A TryBuilderSync&lt;T&gt;
@@ -205,11 +215,13 @@ namespace TryToExecute.Builder
         ///         <see cref="Task"/> completes, so the handler finishes before <c>Fallback</c>, the
         ///         <c>Finally</c> blocks and the result. If that task never completes, <c>Execute</c> never
         ///         returns and the <c>Finally</c> blocks never run, so limit any wait inside the handler with a
-        ///         timeout token rather than <see cref="CancellationToken.None"/>. An exception it throws comes
-        ///         out of <c>Execute</c>
-        ///         unchanged; a task that is canceled without an exception surfaces as a
+        ///         timeout token rather than <see cref="CancellationToken.None"/>. An exception it throws (for a faulted
+        ///         task, its first exception) comes out of <c>Execute</c> unchanged; a task that is canceled
+        ///         without an exception surfaces as a
         ///         <see cref="TaskCanceledException"/>. A null <see cref="Task"/> raises
         ///         <see cref="InvalidOperationException"/>.
+        ///         A <c>Task&lt;Task&gt;</c> (for example from <c>Task.Factory.StartNew(async ...)</c>) is waited
+        ///         on only until the outer task completes; use <c>Task.Run</c> or <c>Unwrap()</c>.
         ///     </para>
         ///     <para>
         ///         Values an <c>async</c> handler sets in an <c>AsyncLocal&lt;T&gt;</c> are not visible to
@@ -303,7 +315,7 @@ namespace TryToExecute.Builder
         ///     needed.
         ///     A lambda that returns a value other than a <see cref="Task"/> (for example
         ///     <c>ex =&gt; sb.Append(...)</c>) needs C# 7.3 or later; on older compilers use a block body.
-        ///     A handler that returns a <c>ValueTask</c> binds to this overload and is not awaited; call
+        ///     A lambda that returns a <c>ValueTask</c> binds to this overload and is not awaited; call
         ///     <c>AsTask()</c> so the Task-returning overload is used.
         ///     A cancellation handler cannot supply a value: the result's <see cref="TryResult{T}.Value"/> is
         ///     <c>default</c>; to return a replacement value, check the result after <see cref="Execute"/>
@@ -371,13 +383,16 @@ namespace TryToExecute.Builder
         ///     <see cref="Task"/> completes, so the handler finishes before the next handler, the
         ///     <c>Finally</c> blocks and the result. If that task never completes, <c>Execute</c> never
         ///     returns and the <c>Finally</c> blocks never run, so limit any wait inside the handler with a
-        ///     timeout token rather than <see cref="CancellationToken.None"/>. An exception it throws comes
-        ///     out of <c>Execute</c>
-        ///     unchanged; a task that is canceled without an exception surfaces as a
+        ///     timeout token rather than <see cref="CancellationToken.None"/>. An exception it throws (for a faulted
+        ///     task, its first exception) comes out of <c>Execute</c> unchanged; a task that is canceled
+        ///     without an exception surfaces as a
         ///     <see cref="TaskCanceledException"/>. A null <see cref="Task"/> raises
         ///     <see cref="InvalidOperationException"/>.
+        ///     A <c>Task&lt;Task&gt;</c> (for example from <c>Task.Factory.StartNew(async ...)</c>) is waited
+        ///     on only until the outer task completes; use <c>Task.Run</c> or <c>Unwrap()</c>.
         ///     Values an <c>async</c> handler sets in an <c>AsyncLocal&lt;T&gt;</c> are not visible to
-        ///     <c>Finally</c> or to the caller.
+        ///     <c>Finally</c> or to the caller. This blocks the calling thread while the handler awaits; for
+        ///     I/O-heavy handlers prefer <c>TryBuilder.Do(async ...)</c> with <c>ExecuteAsync</c>.
         /// </remarks>
         /// <exception cref="ArgumentNullException">
         ///     Thrown when <paramref name="handler"/> is null.

@@ -69,7 +69,7 @@ namespace TryExecuteTests.Tests.Fluent
         }
 
         [TestMethod]
-        public async Task ExecuteAsync_CatchAsyncVoidMethodGroupThenSyncCatch_FirstRegisteredRuns_SyncHandlerNotRun_Test()
+        public async Task ExecuteAsync_CatchWithAsyncVoidMethodGroupThenSyncCatch_FirstRegisteredRuns_SyncHandlerNotRun_Test()
         {
             var failure = new InvalidOperationException("boom");
             var builder = CreateFailingAsyncBuilder(failure);
@@ -525,7 +525,7 @@ namespace TryExecuteTests.Tests.Fluent
         }
 
         [TestMethod]
-        public void Execute_CatchAsyncVoidMethodGroup_IsAccepted_SynchronousPartRunsBeforeExecuteReturns_Test()
+        public void Execute_CatchWithAsyncVoidMethodGroup_IsAccepted_SynchronousPartRunsBeforeExecuteReturns_Test()
         {
             var failure = new InvalidOperationException("boom");
 
