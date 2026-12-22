@@ -27,6 +27,6 @@ using System.Resources;
 #if NETSTANDARD2_0_OR_GREATER
 [assembly: NeutralResourcesLanguage("en-US", UltimateResourceFallbackLocation.MainAssembly)]
 #endif
-[assembly: AssemblyVersion("3.0.0.34")]
-[assembly: AssemblyFileVersion("3.0.0.34")]
-[assembly: AssemblyInformationalVersion("3.0.0.34")]
+[assembly: AssemblyVersion("3.1.0.5352")]
+[assembly: AssemblyFileVersion("3.1.0.5352")]
+[assembly: AssemblyInformationalVersion("3.1.0.5352")]
