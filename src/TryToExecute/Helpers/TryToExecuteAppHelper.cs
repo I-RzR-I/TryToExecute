@@ -24,18 +24,14 @@ using System;
 
 namespace TryToExecute.Helpers
 {
-    /// -------------------------------------------------------------------------------------------------
     /// <summary>
     ///     A try to execute application helper.
     /// </summary>
-    /// =================================================================================================
     internal static class TryToExecuteAppHelper
     {
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Force call Garbage Collection (GC).
         /// </summary>
-        /// =================================================================================================
         internal static void ForceCallGC()
         {
             GC.Collect();

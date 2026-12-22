@@ -38,7 +38,6 @@ namespace TryToExecute.Builder
     /// </summary>
     public static class TryBuilder
     {
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Do/execute.
         /// </summary>
@@ -47,11 +46,9 @@ namespace TryToExecute.Builder
         /// <returns>
         ///     A TryBuilderSync.
         /// </returns>
-        /// =================================================================================================
         public static TryBuilderAsync<T> Do<T>(Func<Task<T>> tryBlock)
             => new TryBuilderAsync<T>(tryBlock);
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Do/execute.
         /// </summary>
@@ -59,7 +56,6 @@ namespace TryToExecute.Builder
         /// <returns>
         ///     A TryBuilderSync.
         /// </returns>
-        /// =================================================================================================
         public static TryBuilderAsync<object> Do(Func<Task> tryBlock)
             => new TryBuilderAsync<object>(async () =>
             {
@@ -68,7 +64,6 @@ namespace TryToExecute.Builder
                 return null;
             });
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Do/execute.
         /// </summary>
@@ -80,12 +75,10 @@ namespace TryToExecute.Builder
         /// <returns>
         ///     A TryBuilderSync.
         /// </returns>
-        /// =================================================================================================
         public static TryBuilderAsync<T> Do<T>(Func<CancellationToken, Task<T>> tryBlock,
             CancellationToken cancellationToken = default)
             => new TryBuilderAsync<T>(tryBlock, cancellationToken);
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Do/execute.
         /// </summary>
@@ -96,7 +89,6 @@ namespace TryToExecute.Builder
         /// <returns>
         ///     A TryBuilderSync.
         /// </returns>
-        /// =================================================================================================
         public static TryBuilderAsync<object> Do(Func<CancellationToken, Task> tryBlock,
             CancellationToken cancellationToken = default)
             => new TryBuilderAsync<object>(async token =>
@@ -106,7 +98,6 @@ namespace TryToExecute.Builder
                 return null;
             }, cancellationToken);
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Do/execute.
         /// </summary>
@@ -115,11 +106,9 @@ namespace TryToExecute.Builder
         /// <returns>
         ///     A TryBuilderSync.
         /// </returns>
-        /// =================================================================================================
         public static TryBuilderSync<T> Do<T>(Func<T> tryBlock)
             => new TryBuilderSync<T>(tryBlock);
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Do/execute.
         /// </summary>
@@ -127,11 +116,9 @@ namespace TryToExecute.Builder
         /// <returns>
         ///     A TryBuilderSync.
         /// </returns>
-        /// =================================================================================================
         public static TryBuilderSync Do(Action tryBlock)
             => new TryBuilderSync(tryBlock);
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Do/execute.
         /// </summary>
@@ -143,11 +130,9 @@ namespace TryToExecute.Builder
         /// <returns>
         ///     A TryBuilderSync.
         /// </returns>
-        /// =================================================================================================
         public static TryBuilderSync<T> Do<T>(Func<CancellationToken, T> tryBlock, CancellationToken cancellationToken = default)
             => new TryBuilderSync<T>(tryBlock, cancellationToken);
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Do/execute.
         /// </summary>
@@ -158,25 +143,20 @@ namespace TryToExecute.Builder
         /// <returns>
         ///     A TryBuilderSync.
         /// </returns>
-        /// =================================================================================================
         public static TryBuilderSync Do(Action<CancellationToken> tryBlock, CancellationToken cancellationToken = default)
             => new TryBuilderSync(() => { tryBlock(cancellationToken); }, cancellationToken);
     }
 
-    /// -------------------------------------------------------------------------------------------------
     /// <summary>
     ///     Non-generic sync builder for actions not returning a value.
     /// </summary>
     /// <seealso cref="T:TryToExecute.Builder.TryBuilderSync{Object}"/>
-    /// =================================================================================================
     public sealed class TryBuilderSync : TryBuilderSync<object>
     {
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Initializes a new instance of the <see cref="TryBuilderSync"/> class.
         /// </summary>
         /// <param name="action">The action.</param>
-        /// =================================================================================================
         public TryBuilderSync(Action action)
             : base(() =>
             {
@@ -187,13 +167,11 @@ namespace TryToExecute.Builder
         {
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Initializes a new instance of the <see cref="TryBuilderSync"/> class.
         /// </summary>
         /// <param name="action">The action.</param>
         /// <param name="cancellationToken">A token that allows processing to be cancelled.</param>
-        /// =================================================================================================
         public TryBuilderSync(Action action, CancellationToken cancellationToken)
             : base(_ =>
             {

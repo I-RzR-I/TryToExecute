@@ -16,11 +16,9 @@
 
 namespace TryToExecute.Enums
 {
-    /// -------------------------------------------------------------------------------------------------
     /// <summary>
     ///     Values that represent try retry backoff strategies.
     /// </summary>
-    /// =================================================================================================
     public enum TryRetryBackoffStrategy
     {
         /// <summary>

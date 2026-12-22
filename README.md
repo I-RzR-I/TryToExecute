@@ -19,7 +19,7 @@ TryBuilder.Do(async ct => await FooAsync(ct), cancellationToken)
           .ExecuteAsync();
 ```
 
-Async flows accept an optional `CancellationToken`: every `async` method and the fluent builder have token-aware overloads that pass the token **into** your delegate. A canceled operation throws `OperationCanceledException` — it is never converted into a fallback/failure result — while `finally` blocks still run.
+Async flows accept an optional `CancellationToken`: every `async` method and the fluent builder have token-aware overloads that pass the token **into** your delegate. By default a canceled operation throws `OperationCanceledException` and is not converted into a fallback/failure result; on the fluent builder you can opt in with `CatchCancellation` to receive a failed `TryResult` with `IsCanceled == true` instead. `finally` blocks still run in both cases.
 
 
 To understand more efficiently how you can use available functionalities please consult the [using documentation/file](docs/usage.md).

@@ -25,47 +25,38 @@ using TryToExecute.Extensions;
 
 namespace TryToExecute.Models.Internal
 {
-    /// -------------------------------------------------------------------------------------------------
     /// <summary>
     ///     An exception handler. This class cannot be inherited.
     /// </summary>
-    /// =================================================================================================
     public sealed class ExceptionHandler
     {
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Gets the type of the exception.
         /// </summary>
         /// <value>
         ///     The type of the exception.
         /// </value>
-        /// =================================================================================================
         public Type ExceptionType { get; }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Gets the handler.
         /// </summary>
         /// <value>
         ///     A function delegate that yields a Task.
         /// </value>
-        /// =================================================================================================
         public Func<Exception, Task> Handler { get; }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Initializes a new instance of the <see cref="ExceptionHandler"/> class.
         /// </summary>
         /// <param name="type">The type.</param>
         /// <param name="handler">The handler.</param>
-        /// =================================================================================================
         public ExceptionHandler(Type type, Func<Exception, Task> handler)
         {
             ExceptionType = type;
             Handler = handler;
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Matches the given exception.
         /// </summary>
@@ -73,7 +64,6 @@ namespace TryToExecute.Models.Internal
         /// <returns>
         ///     True if it succeeds, false if it fails.
         /// </returns>
-        /// =================================================================================================
         public bool Matches(Exception ex)
             => ExceptionType.IsAssignableFromPortable(ex.GetType());
     }

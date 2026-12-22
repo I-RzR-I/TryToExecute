@@ -23,14 +23,11 @@ using System.Reflection;
 
 namespace TryToExecute.Extensions
 {
-    /// -------------------------------------------------------------------------------------------------
     /// <summary>
     ///     A type extensions.
     /// </summary>
-    /// =================================================================================================
     internal static class TypeExtensions
     {
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     A Type extension method that query if 'baseType' is assignable from portable.
         /// </summary>
@@ -39,7 +36,6 @@ namespace TryToExecute.Extensions
         /// <returns>
         ///     True if assignable from portable, false if not.
         /// </returns>
-        /// =================================================================================================
         public static bool IsAssignableFromPortable(this Type baseType, Type derivedType)
         {
 #if NETSTANDARD1_0_OR_GREATER

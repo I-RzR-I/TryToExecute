@@ -16,28 +16,25 @@
 
 namespace TryToExecute.Extensions
 {
-    /// -------------------------------------------------------------------------------------------------
     /// <summary>
     ///     A boolean extensions.
     /// </summary>
-    /// =================================================================================================
     internal static class BoolExtensions
     {
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     A bool extension method that query if 'source' is true.
         /// </summary>
-        /// <param name="source">The source to act on.</param>
         /// <remarks>
-        ///     SOURCE: https://github.com/I-RzR-I/DomainCommonExtensions/blob/main/src/DomainCommonExtensions/DataTypeExtensions/BoolExtensions.cs
+        ///     SOURCE:
+        ///     https://github.com/I-RzR-I/DomainCommonExtensions/blob/main/src/DomainCommonExtensions/DataTypeExtensions/BoolExtensions.cs.
+        /// 
         /// </remarks>
+        /// <param name="source">The source to act on.</param>
         /// <returns>
         ///     True if true, false if not.
         /// </returns>
-        /// =================================================================================================
         internal static bool IsTrue(this bool source) => source.IsNotNull() && source.Equals(true);
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     A bool extension method that query if 'source' is false.
         /// </summary>
@@ -45,7 +42,6 @@ namespace TryToExecute.Extensions
         /// <returns>
         ///     True if false, false if not.
         /// </returns>
-        /// =================================================================================================
         internal static bool IsFalse(this bool source) => !source.IsTrue();
     }
 }

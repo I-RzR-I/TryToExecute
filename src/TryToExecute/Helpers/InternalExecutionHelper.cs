@@ -28,21 +28,16 @@ using TryToExecute.Extensions;
 
 namespace TryToExecute.Helpers
 {
-    /// -------------------------------------------------------------------------------------------------
     /// <summary>
     ///     An internal execution helper.
     /// </summary>
-    /// =================================================================================================
     internal class InternalExecutionHelper
     {
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     (Immutable) the instance.
         /// </summary>
-        /// =================================================================================================
         public static readonly InternalExecutionHelper Instance = new InternalExecutionHelper();
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Internal execute.
         /// </summary>
@@ -53,7 +48,6 @@ namespace TryToExecute.Helpers
         /// <returns>
         ///     A TExecuteResult.
         /// </returns>
-        /// =================================================================================================
         internal TExecuteResult InternalExecute<TExecuteResult, TExecute>(TExecute execRequest, Exception exception = null)
         {
             var defaultTResult = (TExecuteResult)default;
@@ -84,7 +78,6 @@ namespace TryToExecute.Helpers
             return defaultTResult;
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Internal execute.
         /// </summary>
@@ -96,7 +89,6 @@ namespace TryToExecute.Helpers
         /// <returns>
         ///     A TExecuteResult.
         /// </returns>
-        /// =================================================================================================
         internal TExecuteResult InternalExecute<TExecuteResult, TExecute, TParam1>(TExecute execRequest, TParam1 param)
         {
             var defaultTResult = (TExecuteResult)default;
@@ -127,7 +119,6 @@ namespace TryToExecute.Helpers
             return defaultTResult;
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Internal execute asynchronous.
         /// </summary>
@@ -138,7 +129,6 @@ namespace TryToExecute.Helpers
         /// <returns>
         ///     A TExecuteResult.
         /// </returns>
-        /// =================================================================================================
         internal async Task<TExecuteResult> InternalExecuteAsync<TExecuteResult, TExecute>(TExecute execRequest, Exception exception = null)
         {
             var defaultTResult = (TExecuteResult)default;
@@ -177,7 +167,6 @@ namespace TryToExecute.Helpers
             return defaultTResult;
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Internal execute asynchronous, with cancellation support.
         /// </summary>
@@ -189,7 +178,6 @@ namespace TryToExecute.Helpers
         /// <returns>
         ///     A TExecuteResult.
         /// </returns>
-        /// =================================================================================================
         internal async Task<TExecuteResult> InternalExecuteAsync<TExecuteResult, TExecute>(
             TExecute execRequest, CancellationToken cancellationToken, Exception exception = null)
         {
@@ -204,7 +192,6 @@ namespace TryToExecute.Helpers
             return await InternalExecuteAsync<TExecuteResult, TExecute>(execRequest, exception);
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Internal execute asynchronous.
         /// </summary>
@@ -216,7 +203,6 @@ namespace TryToExecute.Helpers
         /// <returns>
         ///     A TExecuteResult.
         /// </returns>
-        /// =================================================================================================
         internal async Task<TExecuteResult> InternalExecuteAsync<TExecuteResult, TExecute, TParam1>(TExecute execRequest, TParam1 param1)
         {
             var defaultTResult = (TExecuteResult)default;
@@ -255,7 +241,6 @@ namespace TryToExecute.Helpers
             return defaultTResult;
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Converts an item to a result.
         /// </summary>
@@ -265,7 +250,6 @@ namespace TryToExecute.Helpers
         /// <returns>
         ///     A TResult.
         /// </returns>
-        /// =================================================================================================
         private static TResult CastToResult<TResult, TRequest>(TRequest item)
         {
             if (item.IsNotNull())

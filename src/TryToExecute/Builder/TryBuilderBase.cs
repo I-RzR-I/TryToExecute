@@ -30,47 +30,38 @@ using TryToExecute.Models.Internal;
 
 namespace TryToExecute.Builder
 {
-    /// -------------------------------------------------------------------------------------------------
     /// <summary>
     ///     A try builder base props and functionalities.
     /// </summary>
     /// <seealso cref="T:TryToExecute.CodeExec.TryCatchExecuteBase"/>
-    /// =================================================================================================
     public abstract class TryBuilderBase : TryCatchExecuteBase
     {
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     A token that allows processing to be cancelled.
         /// </summary>
-        /// =================================================================================================
         protected CancellationToken BaseCancellationToken;
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     The base retry policy.
         /// </summary>
-        /// =================================================================================================
         protected TryRetryPolicy BaseRetryPolicy;
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
+        ///     (Immutable)
         ///     The base catch handlers.
         /// </summary>
-        /// =================================================================================================
         protected readonly List<ExceptionHandler> BaseCatchHandlers = new List<ExceptionHandler>();
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
+        ///     (Immutable)
         ///     The base finally action with token handlers.
         /// </summary>
-        /// =================================================================================================
         protected readonly List<Action<CancellationToken>> BaseFinallyActionWithTokenHandlers = new List<Action<CancellationToken>>();
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
+        ///     (Immutable)
         ///     The base finally function with token handlers.
         /// </summary>
-        /// =================================================================================================
         protected readonly List<Func<CancellationToken, Task>> BaseFinallyFunctionWithTokenHandlers = new List<Func<CancellationToken, Task>>();
     }
 }

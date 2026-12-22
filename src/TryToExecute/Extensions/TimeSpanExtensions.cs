@@ -24,19 +24,15 @@ using System.Threading;
 
 namespace TryToExecute.Extensions
 {
-    /// -------------------------------------------------------------------------------------------------
     /// <summary>
     ///     A time span extensions.
     /// </summary>
-    /// =================================================================================================
     internal static class TimeSpanExtensions
     {
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     A TimeSpan extension method that internal sleep.
         /// </summary>
         /// <param name="timeSpan">The timeSpan to act on.</param>
-        /// =================================================================================================
         internal static void InternalSleep(this TimeSpan timeSpan)
         {
             if (timeSpan.TotalMilliseconds <= 0)
@@ -50,7 +46,7 @@ namespace TryToExecute.Extensions
         }
 
 #if NETSTANDARD1_0
-        /// -------------------------------------------------------------------------------------------------
+
         /// <summary>
         ///     A TimeSpan extension method that internal sleep, cancellable through the given
         ///     <paramref name="cancellationToken"/>.
@@ -60,7 +56,6 @@ namespace TryToExecute.Extensions
         /// </exception>
         /// <param name="timeSpan">The timeSpan to act on.</param>
         /// <param name="cancellationToken">A token that allows processing to be cancelled.</param>
-        /// =================================================================================================
         internal static void InternalSleep(this TimeSpan timeSpan, CancellationToken cancellationToken)
         {
             if (timeSpan.TotalMilliseconds <= 0)
@@ -77,7 +72,6 @@ namespace TryToExecute.Extensions
         }
 #endif
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     A TimeSpan extension method that query if 'timeSpan' is less or zero.
         /// </summary>
@@ -85,7 +79,6 @@ namespace TryToExecute.Extensions
         /// <returns>
         ///     True if less or zero, false if not.
         /// </returns>
-        /// =================================================================================================
         internal static bool IsLessOrZero(this TimeSpan timeSpan) 
             => timeSpan <= TimeSpan.Zero;
     }

@@ -27,21 +27,16 @@ using TryToExecute.Helpers;
 
 namespace TryToExecute.Models
 {
-    /// -------------------------------------------------------------------------------------------------
     /// <summary>
     ///     A try retry policy.
     /// </summary>
-    /// =================================================================================================
     public sealed class TryRetryPolicy
     {
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     (Immutable) options for controlling the retry operation.
         /// </summary>
-        /// =================================================================================================
         private readonly TryRetryOptions _options;
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Initializes a new instance of the <see cref="TryRetryPolicy"/> class.
         /// </summary>
@@ -49,15 +44,23 @@ namespace TryToExecute.Models
         ///     (Optional)
         ///     (Immutable) options for controlling the retry operation.
         /// </param>
-        /// =================================================================================================
         public TryRetryPolicy(TryRetryOptions options = null)
             => _options = options ?? new TryRetryOptions();
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Executes the operation asynchronous.
         /// </summary>
+        /// <remarks>
+        ///     <paramref name="cancellationToken"/> is checked before each attempt and cancels the wait between
+        ///     attempts; an <see cref="OperationCanceledException"/> thrown by <paramref name="func"/> is never
+        ///     retried.
+        /// </remarks>
         /// <exception cref="Exception">Thrown when an exception error condition occurs.</exception>
+        /// <exception cref="OperationCanceledException">
+        ///     Thrown when cancellation is requested through <paramref name="cancellationToken"/>, or when
+        ///     <paramref name="func"/>, <see cref="TryRetryOptions.ShouldRetryOn"/> or
+        ///     <see cref="TryRetryOptions.RandomProvider"/> throws one.
+        /// </exception>
         /// <typeparam name="T">Generic type parameter.</typeparam>
         /// <param name="func">The function/action that must be executed.</param>
         /// <param name="cancellationToken">
@@ -66,7 +69,6 @@ namespace TryToExecute.Models
         /// <returns>
         ///     A T.
         /// </returns>
-        /// =================================================================================================
         public async Task<T> ExecuteAsync<T>(Func<CancellationToken, Task<T>> func, CancellationToken cancellationToken = default)
         {
             func.ThrowIfArgNull(nameof(func));
@@ -99,7 +101,6 @@ namespace TryToExecute.Models
             throw lastEx ?? new InvalidOperationException(DefaultMessageHelper.InvalidOperationRetryPolicy);
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Executes the given func/operation.
         /// </summary>
@@ -109,18 +110,23 @@ namespace TryToExecute.Models
         /// <returns>
         ///     A T.
         /// </returns>
-        /// =================================================================================================
         public T Execute<T>(Func<T> func)
             => Execute(func, CancellationToken.None);
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Executes the given func/operation, cancellable through the given
         ///     <paramref name="cancellationToken"/>.
         /// </summary>
+        /// <remarks>
+        ///     <paramref name="cancellationToken"/> is checked before each attempt and cancels the wait between
+        ///     attempts; an <see cref="OperationCanceledException"/> thrown by <paramref name="func"/> is never
+        ///     retried.
+        /// </remarks>
         /// <exception cref="Exception">Thrown when an exception error condition occurs.</exception>
         /// <exception cref="OperationCanceledException">
-        ///     Thrown when cancellation is requested through <paramref name="cancellationToken"/>.
+        ///     Thrown when cancellation is requested through <paramref name="cancellationToken"/>, or when
+        ///     <paramref name="func"/>, <see cref="TryRetryOptions.ShouldRetryOn"/> or
+        ///     <see cref="TryRetryOptions.RandomProvider"/> throws one.
         /// </exception>
         /// <typeparam name="T">Generic type parameter.</typeparam>
         /// <param name="func">The function/action that must be executed.</param>
@@ -128,7 +134,6 @@ namespace TryToExecute.Models
         /// <returns>
         ///     A T.
         /// </returns>
-        /// =================================================================================================
         public T Execute<T>(Func<T> func, CancellationToken cancellationToken)
         {
             func.ThrowIfArgNull(nameof(func));
@@ -159,7 +164,6 @@ namespace TryToExecute.Models
             throw lastEx ?? new InvalidOperationException(DefaultMessageHelper.InvalidOperationRetryPolicy);
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Convenience factory for exponential policy.
         /// </summary>
@@ -170,7 +174,6 @@ namespace TryToExecute.Models
         /// <returns>
         ///     A TryRetryPolicy.
         /// </returns>
-        /// =================================================================================================
         public static TryRetryPolicy Exponential(int maxAttempts = 3, TimeSpan? baseDelay = null, double factor = 2.0, bool useJitter = true)
             => new TryRetryPolicy(new TryRetryOptions()
             {
@@ -181,7 +184,6 @@ namespace TryToExecute.Models
                 Strategy = TryRetryBackoffStrategy.Exponential
             });
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Convenience factory for fixed policy.
         /// </summary>
@@ -191,7 +193,6 @@ namespace TryToExecute.Models
         /// <returns>
         ///     A TryRetryPolicy.
         /// </returns>
-        /// =================================================================================================
         public static TryRetryPolicy Fixed(int maxAttempts = 3, TimeSpan? delay = null, bool useJitter = false)
             => new TryRetryPolicy(new TryRetryOptions()
             {
@@ -201,7 +202,6 @@ namespace TryToExecute.Models
                 Strategy = TryRetryBackoffStrategy.Fixed
             });
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Calculates the retry delay.
         /// </summary>
@@ -209,7 +209,6 @@ namespace TryToExecute.Models
         /// <returns>
         ///     The calculated retry delay.
         /// </returns>
-        /// =================================================================================================
         private TimeSpan ComputeRetryDelay(int attempt)
         {
             // strategy = TryRetryBackoffStrategy.Fixed
@@ -238,16 +237,15 @@ namespace TryToExecute.Models
             return TimeSpan.FromMilliseconds(Math.Max(0, delayMs));
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
         ///     Executes the on retry on a different thread, and waits for the result.
         /// </summary>
+        /// <remarks>
+        ///     On exception, swallow user <see cref="TryRetryOptions.OnRetry"/> exceptions to avoid
+        ///     breaking the retry loop.
+        /// </remarks>
         /// <param name="attempt">The attempt.</param>
         /// <param name="ex">The exception.</param>
-        /// <remarks>
-        ///     On exception, swallow user <see cref="TryRetryOptions.OnRetry"/> exceptions to avoid breaking the retry loop.
-        /// </remarks>
-        /// =================================================================================================
         private void InvokeOnRetry(int attempt, Exception ex)
         {
             try
@@ -264,16 +262,15 @@ namespace TryToExecute.Models
             }
         }
 
-        /// -------------------------------------------------------------------------------------------------
         /// <summary>
-        ///     Thread sleep. Local thread delay, cancellable through the given <paramref name="cancellationToken"/>.
+        ///     Thread sleep. Local thread delay, cancellable through the given 
+        ///     <paramref name="cancellationToken"/>.
         /// </summary>
         /// <exception cref="OperationCanceledException">
         ///     Thrown when cancellation is requested through <paramref name="cancellationToken"/>.
         /// </exception>
         /// <param name="timeSpan">The time span.</param>
         /// <param name="cancellationToken">A token that allows processing to be cancelled.</param>
-        /// =================================================================================================
         private static void ThreadSleep(TimeSpan timeSpan, CancellationToken cancellationToken)
         {
             if (timeSpan.IsLessOrZero().IsTrue())

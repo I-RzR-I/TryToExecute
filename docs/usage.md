@@ -95,12 +95,14 @@ public class Foo : TryCatchExecuteBase
 }
 ```
 
-Semantics are consistent across the base classes, `TryRetryPolicy`, and `TryBuilder`:
+Semantics are consistent across the base classes and `TryRetryPolicy`:
 
 - The token is checked (`ThrowIfCancellationRequested`) **before** the execute delegate runs, and is passed into the delegate.
-- A canceled operation throws `OperationCanceledException` (this also covers `TaskCanceledException`). Cancellation is **never** routed to the `onFailureResult` / fallback value — it propagates to the caller.
+- A canceled operation throws `OperationCanceledException` (this also covers `TaskCanceledException`). An `OperationCanceledException` is **never** routed to the `onFailureResult` / fallback value — it propagates to the caller.
 - The `finally` block still runs on cancellation.
 - Passing `default` / `CancellationToken.None` behaves exactly like the non-token overloads.
+
+`TryBuilder` checks the token only when `Retry` is set; on the builder, an `OperationCanceledException` from the try block, the retry or `Fallback` propagates unless a registered `CatchCancellation` handler matches it (untyped handlers match all; see TryBuilder -> Cancellation).
 
 For example, the token-aware siblings of the two simplest overloads are:
 
@@ -132,6 +134,10 @@ This library is designed for explicit control flow, testability, and developer e
 
 -> `Catch` - Catches the given handler (Exception catch handler).
 
+-> `CatchAsync` - Catch handler that can `await`, for the synchronous `Execute()`.
+
+-> `CatchCancellation` - Opt-in handler for `OperationCanceledException` raised by the try block, the retry around it or `Fallback` (an `AggregateException` made only of cancellations counts too); `CatchCancellation<TException>` handles only that cancellation type and types derived from it.
+
 -> `Finally` - The final execution function (in the finally block).
 
 -> `Retry` - The retry execute function policy.
@@ -162,6 +168,8 @@ else
 }
 ```
 
+`result.OriginalException` holds the failure that `Exception` replaced (for example when `Fallback` throws, or when `CatchCancellation` handles a cancellation after a failed retry attempt); otherwise it is `null`. It is diagnostic data: log it on the server and do not return it, or the `TryResult`, to HTTP clients.
+
 ##### Sync execution
 ```csharp
 var result = TryBuilder
@@ -174,8 +182,6 @@ Console.WriteLine(result.Value);
 ##### Catch Handlers (Typed)
 
 You can attach multiple typed catch handlers.
-
-Matching follows normal C# `catch`-clause rules: a handler matches by **assignability** (a base type catches its subclasses, and `Catch<Exception>` catches everything), and the **first** registered handler that matches wins. Register the most specific types first — a base-type handler registered before a more derived one will match first and the derived handler will never run.
 ```csharp
 var result = await TryBuilder
     .Do<int>(async ct =>
@@ -193,13 +199,13 @@ var result = await TryBuilder
     .ExecuteAsync();
 ```
 
-Notes:
+Handlers are checked in the order you register them and only the first match runs, so put specific types like `TimeoutException` before `Catch<Exception>`, as above.
 
-Catch handlers **do not suppress execution**.
+A catch handler is for logging or reacting to the error; the result is still a failure. To return a value instead, add a `Fallback`. Then `result.Succeeded` is `true` and the original exception is not kept, so log it in a catch handler first.
 
-If you want to recover, use `Fallback`.
+An `OperationCanceledException` never reaches `Catch` (see **Cancellation** below).
 
-Catch handlers are **not** run for cancellation: a canceled token throws `OperationCanceledException` straight out of `Execute`/`ExecuteAsync` (see the **Cancellation** section below), bypassing `Catch` and `Fallback`.
+If a catch handler needs to `await` and the chain uses a synchronous `Do(...)` with `Execute()`, register it with `CatchAsync`: `Execute` waits for the handler to finish. With `Do(async ...)` and `ExecuteAsync`, `Catch` accepts an `async` handler directly. An `async` lambda passed to plain `Catch` on the synchronous builder is not awaited, so `Execute` can return before it finishes and an exception from it can crash the process.
 
 ##### Finally Blocks (Multiple, LIFO)
 
@@ -229,7 +235,13 @@ Exceptions thrown inside `Finally` are swallowed by default.
 
 
 ##### Retry Support
+
+Retry a failing block a few times before giving up.
+
 **Basic retry**
+
+Set the number of attempts with `TryRetryOptions`:
+
 ```csharp
 var result = await TryBuilder
     .Do(async ct =>
@@ -243,7 +255,11 @@ var result = await TryBuilder
     .ExecuteAsync();
 ```
 
-`Retry` accepts either a `TryRetryOptions` or a `TryRetryPolicy`. The convenience factories `TryRetryPolicy.Fixed(...)` and `TryRetryPolicy.Exponential(...)` cover the common backoff strategies (fixed / exponential, with optional jitter):
+`MaxAttempts` counts the first try too, so this runs the block at most three times.
+
+**Backoff**
+
+By default `Retry` already waits a random time between attempts, and the longest possible wait doubles each time (starting at 200 ms). To choose the delay yourself, pass `TryRetryPolicy.Fixed(...)` (same wait every time) or `TryRetryPolicy.Exponential(...)`:
 
 ```csharp
 var result = await TryBuilder
@@ -252,22 +268,85 @@ var result = await TryBuilder
     .ExecuteAsync();
 ```
 
-The retry backoff delay is cancellable: when the token is canceled, the wait is cut short and `OperationCanceledException` is thrown instead of running the remaining attempts. This holds for both `ExecuteAsync` and the synchronous `Execute`.
+**Choosing what to retry**
+
+Use `ShouldRetryOn` to retry only the failures worth retrying, and `OnRetry` to log each failed attempt:
+
+```csharp
+.Retry(new TryRetryOptions
+{
+    MaxAttempts = 3,
+    ShouldRetryOn = ex => ex is HttpRequestException,
+    OnRetry = (attempt, ex) => logger.LogWarning(ex, "Attempt {Attempt} failed", attempt)
+})
+```
+
+An `OperationCanceledException` is never retried, and canceling the token also cuts the wait between attempts short (see **Cancellation** below).
 
 ##### Cancellation
 
-Pass a `CancellationToken` to `Do(...)`; it is stored on the builder and flows into the try block and into the `Catch`, `Finally`, and `Fallback` handlers that take a token.
+Pass a `CancellationToken` to `Do(...)`; it flows into the try block and into the `Catch`, `CatchCancellation`, `Finally`, and `Fallback` handlers that take a token.
 
 ```csharp
 using var cts = new CancellationTokenSource();
 
 var result = await TryBuilder
     .Do(async ct => await FooAsync(ct), cts.Token)
-    .Finally(async ct => await CleanupAsync(ct))    // receives the same token
+    .Finally(async () => await CleanupAsync(CancellationToken.None)) // runs even after a cancellation
     .Fallback(async ct => await GetCachedAsync(ct)) // receives the same token
     .ExecuteAsync();
 ```
 
-On cancellation the builder **throws** `OperationCanceledException` — it does **not** return a `TryResult`, and `Catch` / `Fallback` are skipped — while every `Finally` block still runs. A non-canceled failure behaves as before (handlers run, `Fallback` can recover, and the result is returned).
+By default, an `OperationCanceledException` from the try block or its retries is thrown out of `Execute`/`ExecuteAsync`; you get an exception, not a `TryResult`. `Catch` and `Fallback` are skipped, and every `Finally` block still runs. To get a `TryResult`, register a `CatchCancellation` handler that matches the cancellation (untyped handlers match all).
 
+###### Handling cancellation with `CatchCancellation`
 
+Register `CatchCancellation` to turn that `OperationCanceledException` into a result: its handler runs, and the builder returns a failed `TryResult` with `IsCanceled == true` instead of throwing. For example, when reading an ASP.NET request body, the client may disconnect:
+
+```csharp
+var bodyRead = await TryBuilder
+    .Do<IResult<int>>(async () => await ReadBodyAsync(context))
+    .CatchCancellation(async cancellation =>
+    {
+        if (context.RequestAborted.IsCancellationRequested)
+        {
+            AnswerClientClosedRequest(context, logger);
+            return;
+        }
+
+        await WriteUnexpectedFaultAsync(context, logger, cancellation);
+    })
+    .ExecuteAsync();
+
+if (bodyRead.IsCanceled)
+    return Result<int>.Failure("message");
+
+if (!bodyRead.Succeeded)
+    return Result<int>.Failure(bodyRead.Exception.Message);
+
+var body = bodyRead.Value;
+```
+
+A `return` inside the handler only leaves the handler, not your method. So check `IsCanceled` or `Succeeded` after `ExecuteAsync`, as shown, and return your own value from there. In this example, when `IsCanceled` is `true` the handler has already written the response, so the code after `ExecuteAsync` only returns a value.
+
+If your handler also takes the token (`(cancellation, ct) => ...`), `ct` is usually already canceled: anything that observes it throws, and that exception comes out of `Execute`/`ExecuteAsync` even with `CatchCancellation` registered. A `Finally` block that takes the token gets the same canceled token, and there the exception is swallowed, so the cleanup silently does not happen. For cleanup or writing a response, use `CancellationToken.None` or a new timeout token.
+
+###### Handling one type of cancellation
+
+To handle only one type of cancellation, use `CatchCancellation<TException>` with `OperationCanceledException` or a subclass such as `TaskCanceledException`. The handler runs only for that type and types derived from it. It works on both builders, and with the synchronous `Execute()` an `async` handler is waited for before `Finally` runs.
+
+You can register several handlers. Every handler whose type matches runs, in the order you registered them. An untyped `CatchCancellation(...)` matches every cancellation.
+
+```csharp
+var result = await TryBuilder
+    .Do(async ct => await client.GetStringAsync(url, ct), token)
+    .CatchCancellation<TaskCanceledException>(canceled => logger.LogWarning("Request timed out or was canceled"))
+    .CatchCancellation(canceled => metrics.Increment("canceled"))
+    .ExecuteAsync();
+```
+
+For a `TaskCanceledException`, both handlers run: first the typed one, then the untyped one. For a plain `OperationCanceledException`, only the untyped one runs.
+
+If no registered handler matches, the cancellation is thrown out of `Execute`/`ExecuteAsync`, just as if you had not registered `CatchCancellation`. `Catch` and `Fallback` are skipped, and `Finally` still runs.
+
+The type depends on what stopped the work. `ct.ThrowIfCancellationRequested()`, the retry's token check before each attempt and the synchronous retry's wait between attempts throw `OperationCanceledException`; `Task.Delay` (also the async retry's wait between attempts), `HttpClient` and awaiting a canceled task throw `TaskCanceledException`.

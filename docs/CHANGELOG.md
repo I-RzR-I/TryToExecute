@@ -1,3 +1,13 @@
+### **v3.1.0.5352** [[RzR](mailto:108324929+I-RzR-I@users.noreply.github.com)] 22-12-2026
+* [db28616] (RzR) -> Update the documentation and readme files.
+* [fcef077] (RzR) -> Add typed CatchCancellation<TException> for specific cancellation types.
+* [460d3a7] (RzR) -> Apply review fixes and update docs for CatchCancellation/CatchAsync.
+* [496c815] (RzR) -> Run async handlers on the sync builder instead of rejecting them.
+* [ac2f5b0] (RzR) -> Add TryResult.OriginalException and accept throw-only lambdas in sync CatchCancellation.
+* [afaf650] (RzR) -> Handle Fallback and aggregate cancellations in CatchCancellation and fix XML doc warnings.
+* [c924b7a] (RzR) -> Cleanup the methods summary format.
+* [ce01651] (RzR) -> Add opt-in CatchCancellation to TryBuilder and TryResult.IsCanceled.
+
 ### **v3.0.0.34** [[RzR](mailto:108324929+I-RzR-I@users.noreply.github.com)] 14-08-2026
 * [cb87cc9] (RzR) -> Auto commit uncommited files
 * [50e0afd] (RzR) -> Add CancellationToken support across async APIs and fix TryBuilder
